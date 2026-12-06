@@ -1,0 +1,42 @@
+name: edge-offload-pilot
+
+services:
+  edge:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.base
+    cpus: 2.0
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - from urllib.request import urlopen; urlopen('http://127.0.0.1:8082/ready', timeout=2).close()
+      interval: 10s
+      timeout: 3s
+      start_interval: 1s
+      start_period: 15s
+      retries: 3
+
+  link:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    ports:
+      - "127.0.0.1:18080:18080"
+    healthcheck:
+      test: ["CMD", "/toxiproxy-cli", "list"]
+      interval: 10s
+      timeout: 3s
+      start_interval: 1s
+      start_period: 10s
+      retries: 3
+
+  pilot-check:
+    image: python:3.11-slim-bookworm
+    depends_on:
+      edge:
+        condition: service_healthy
+      link:
+        condition: service_healthy
+    volumes:
+      - ./deploy/pilot_check.py:/pilot_check.py:ro
+    command: ["python", "/pilot_check.py"]

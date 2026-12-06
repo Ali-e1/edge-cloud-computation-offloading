@@ -8,6 +8,33 @@ Can a constrained device offload compute-heavy ML inference to edge or cloud whe
 | [Group exam plan](GROUP_EXAM_PLAN.md) | Milestones, 3-tier emulation topology, 4 experiments, Nuclio vs. OpenFaaS CE benchmark, and submission deliverables |
 | [Codex exam plan](CODEX_EXAM_PLAN.md) | 7 bounded build sessions with verification checks and checkpoint log |
 
+## Run the local edge pilot
+
+Start Docker with Linux containers and run these commands from the repository root. Compose builds a two-CPU Nuclio edge worker, starts Toxiproxy, and runs a one-shot transport check. The worker image bundles the Nuclio processor and its Python 3.11 handler. [Nuclio portable execution](https://docs.nuclio.io/en/stable/reference/runtimes/python/python-reference.html#portable-execution)
+
+```sh
+docker compose up --build -d
+docker compose logs -f pilot-check
+```
+
+A passing check prints a JSON record with `site_id=edge`, the original request ID, a byte count of 256, the verified SHA-256 digest, and the measured echo round-trip time. The checker then exits with code 0. The worker and proxy continue running.
+
+The host endpoint is bound to `127.0.0.1:18080`. Both requests below pass through the same proxy. The pilot baseline adds 20 ms of downstream delay and caps upstream traffic at 1,024 KB/s per connection.
+
+| Request | Response |
+| --- | --- |
+| `GET /health` | Worker readiness and site ID |
+| `POST /echo` with raw bytes and an `X-Request-ID` header | Site ID, request ID, payload size and SHA-256 of the received bytes |
+
+For example, this PowerShell command verifies the transport with your own JPEG. Replace `sample.jpg` with its path and compare the returned digest with the second command.
+
+```powershell
+curl.exe --fail-with-body -H "Content-Type: image/jpeg" -H "X-Request-ID: jpeg-1" --data-binary "@sample.jpg" http://127.0.0.1:18080/echo
+Get-FileHash -Algorithm SHA256 sample.jpg
+```
+
+Run `docker compose run --rm pilot-check` to reapply the baseline and repeat the check after a proxy restart. Run `docker compose down` to stop the pilot. The next joint check is to send Hira's first known-answer image to her local workload and the edge worker and compare predictions once her module is integrated.
+
 ## Proposed Projects 2026
 
 **UNIVERSITY OF MESSINA · DEPARTMENT OF ENGINEERING**

@@ -14,6 +14,8 @@ States: `active`, `verified`, or `waiting`. Only mark a part `verified` once cod
 | --- | --- | --- | --- | --- | --- |
 | 01 | active | Audited `ProSoDiAC/deviceless-faas` (`4f4ce51`), `fabiooraziomirto/S4T_FaaS` (`298bcdb`), `ProSoDiAC/stack4things-demo-lab` (`535aa0b`), `MDSLab/distributed_project` (`3cf5a6b`) and checked Nuclio/OpenFaaS/Toxiproxy docs | Documented lab baselines and runtime constraints (`Fermyon Spin` incompatible with Python `onnxruntime`; OpenFaaS CE requires local registry for `imagePullPolicy: Always`; full 20-container S4T stack out of 16 GB laptop scope). No local deployment, test, or timing trace executed yet. | [docs/feasibility-memo.md](docs/feasibility-memo.md) | Trace one lab example; build `app/workload.py` (CPU ONNX MobileNetV2), send real encoded JPEG bytes through constrained device and one Nuclio worker, and record raw timings. |
 
+**6 December 2026 · Part 01 infrastructure checkpoint.** Recreated the local network and containers with `docker compose up --build -d`. The two-CPU Nuclio worker passed its proxied health and binary echo checks. The startup check verified a 256-byte payload and its request ID in 23.77 ms. A separate Windows host request verified the SHA-256 of a generated 647-byte JPEG through the same proxy. The configured link added 20 ms of downstream delay and capped upload at 1,024 KB/s. These are transport checks. Part 01 remains active pending Hira's workload and the device-versus-edge inference pilot. [Run the local check](README.md#run-the-local-edge-pilot)
+
 ## Parts
 
 ### 01 · Shared ML workload, frozen images & end-to-end Nuclio pilot
