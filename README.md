@@ -46,7 +46,7 @@ Each group submits the following. Submission dates will be announced by the cour
 | Student | Student ID |
 | --- | --- |
 | Ali Esmaeili | 588959 |
-| Hira (surname TBD) | 586879 |
+| XXX Hira | 586879 |
 
 **Level:** Intermediate  
 **Suggested tools:** Serverless-style functions at the edge and in the cloud; Stack4Things (extension)
