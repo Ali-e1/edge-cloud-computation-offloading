@@ -1,0 +1,16 @@
+{
+  "workload_version": "mobilenetv2-int8-v1",
+  "model": "mobilenetv2-12-int8.onnx",
+  "answers": {
+    "small/cat.jpg": {
+      "label": "imagenet:285",
+      "confidence": 0.489700547428128,
+      "payload_bytes": 12242
+    },
+    "large/cat.jpg": {
+      "label": "imagenet:285",
+      "confidence": 0.7415896552917951,
+      "payload_bytes": 330077
+    }
+  }
+}
