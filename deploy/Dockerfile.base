@@ -1,7 +1,17 @@
 ARG TARGETARCH
 FROM quay.io/nuclio/handler-builder-python-onbuild:1.16.10-${TARGETARCH} AS nuclio
 
-FROM python:3.11-slim-bookworm
+FROM python:3.11-slim-bookworm AS workload-base
+WORKDIR /opt/app
+RUN python -m pip install --no-cache-dir \
+    onnxruntime==1.20.1 \
+    numpy==2.2.6 \
+    pillow==11.2.1
+COPY app/__init__.py app/workload.py /opt/app/app/
+COPY data/mobilenetv2-12-int8.onnx /opt/app/data/mobilenetv2-12-int8.onnx
+ENV PYTHONPATH=/opt/app
+
+FROM workload-base AS nuclio-worker
 WORKDIR /opt/nuclio
 COPY --from=nuclio /home/nuclio/bin/processor /usr/local/bin/processor
 COPY --from=nuclio /home/nuclio/bin/py/ /opt/nuclio/
