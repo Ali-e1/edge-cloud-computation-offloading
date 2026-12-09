@@ -97,3 +97,42 @@ def classify_image(
         "latency_ms": float(latency_ms),
         "payload_bytes": len(image_bytes),
     }
+
+
+def analyze_image_stats(
+    image_bytes: bytes,
+    *,
+    workload_version: str = "image-stats-v1",
+) -> dict[str, Any]:
+    """Return deterministic pixel and payload statistics without inference."""
+    if not isinstance(image_bytes, bytes):
+        raise TypeError("image_bytes must be bytes")
+    if not image_bytes:
+        raise ValueError("image_bytes must not be empty")
+    if not isinstance(workload_version, str) or not workload_version.strip():
+        raise ValueError("workload_version must be a non-empty string")
+
+    started = perf_counter()
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            rgb_image = ImageOps.exif_transpose(source).convert("RGB")
+            pixels = np.asarray(rgb_image, dtype=np.float64)
+            grayscale = np.asarray(rgb_image.convert("L"), dtype=np.float64)
+            width, height = rgb_image.size
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ValueError("image_bytes must contain a valid encoded image") from exc
+
+    channel_means = pixels.mean(axis=(0, 1))
+    channel_stds = pixels.std(axis=(0, 1))
+    return {
+        "width": int(width),
+        "height": int(height),
+        "aspect_ratio": float(width / height),
+        "rgb_means": [float(value) for value in channel_means],
+        "rgb_stds": [float(value) for value in channel_stds],
+        "grayscale_brightness": float(grayscale.mean()),
+        "grayscale_contrast": float(grayscale.std()),
+        "payload_bytes": len(image_bytes),
+        "latency_ms": float((perf_counter() - started) * 1000.0),
+        "workload_version": workload_version,
+    }

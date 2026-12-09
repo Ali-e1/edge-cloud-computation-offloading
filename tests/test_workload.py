@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.workload import WORKLOAD_VERSION, classify_image
+from app.workload import WORKLOAD_VERSION, analyze_image_stats, classify_image
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = ROOT / "data" / "small" / "cat.jpg"
@@ -50,3 +50,34 @@ def test_rejects_invalid_configuration(kwargs):
 
 def test_default_workload_version_is_documented():
     assert WORKLOAD_VERSION == "mobilenetv2-int8-v1"
+
+
+def test_stats_returns_image_dimensions_and_channel_statistics():
+    result = analyze_image_stats(IMAGE.read_bytes())
+    assert result["width"] > 0
+    assert result["height"] > 0
+    assert result["aspect_ratio"] == pytest.approx(result["width"] / result["height"])
+    assert len(result["rgb_means"]) == len(result["rgb_stds"]) == 3
+    assert all(0 <= value <= 255 for value in result["rgb_means"])
+    assert all(value >= 0 for value in result["rgb_stds"])
+    assert 0 <= result["grayscale_brightness"] <= 255
+    assert result["grayscale_contrast"] >= 0
+    assert result["payload_bytes"] == IMAGE.stat().st_size
+    assert result["latency_ms"] >= 0
+    assert result["workload_version"] == "image-stats-v1"
+
+
+def test_stats_rejects_malformed_image_bytes():
+    for bad in (b"", b"not an image"):
+        with pytest.raises(ValueError):
+            analyze_image_stats(bad)
+
+
+def test_stats_small_and_large_payloads_report_matching_sizes():
+    small = (ROOT / "data" / "small" / "cat.jpg").read_bytes()
+    large = (ROOT / "data" / "large" / "cat.jpg").read_bytes()
+    small_result = analyze_image_stats(small)
+    large_result = analyze_image_stats(large)
+    assert len(large) > len(small)
+    assert large_result["payload_bytes"] == len(large)
+    assert small_result["payload_bytes"] == len(small)
