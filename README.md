@@ -1,6 +1,6 @@
 # Edge/cloud computation offloading
 
-Can a constrained device offload compute-heavy ML inference to edge or cloud when it pays off, recover within deadline when the edge fails, and keep operating locally when connectivity is completely severed? For the Distributed Systems exam, Ali and Hira build a **single-laptop reproducible** 3-tier serverless offloading system (`Docker + Nuclio + Toxiproxy`), evaluate latency/load-aware routing, failover, and offline autonomy, and compare Nuclio against OpenFaaS CE (`exam-v1`).
+When should a constrained device run image recognition locally or send it to the edge or cloud? This single-laptop Distributed Systems project uses Docker, Nuclio and Toxiproxy. The current implementation measures device versus edge performance and checks three-tier prediction parity and load telemetry. Adaptive routing, failover and offline recovery are planned. The OpenFaaS comparison is deferred until the course minimum works.
 
 | Document | Contents |
 | --- | --- |
@@ -17,7 +17,7 @@ docker compose up --build -d
 docker compose logs -f pilot-check
 ```
 
-A passing check prints a JSON record with `site_id=edge`, the original request ID, a verified 256-byte echo SHA-256 and round-trip time, plus validated `/classify` predictions (`imagenet:285`) and timings for `data/small/cat.jpg` and `data/large/cat.jpg`. The checker then exits with code 0 while `device`, `edge`, and `link` keep running.
+A passing check prints a JSON record with `site_id=edge`, a verified 256-byte echo, 60 predictions checked against the frozen labels and confidences, and an `image-stats-v1` control. Missing or modified inputs fail the check. The checker exits with code 0 while `device`, `edge`, and `link` keep running.
 
 The host endpoint is bound to `127.0.0.1:18080`. All requests below pass through Toxiproxy, calibrated to a realistic local Wi-Fi edge link (`5 ms` downstream delay, `5,120 KB/s` ≈ 40 Mbps upstream cap).
 
@@ -26,6 +26,7 @@ The host endpoint is bound to `127.0.0.1:18080`. All requests below pass through
 | `GET /health` | Worker readiness, `site_id`, `workload_version`, and ONNX thread count |
 | `POST /echo` with raw bytes and `X-Request-ID` | `site_id`, `request_id`, payload size, and SHA-256 of the received bytes |
 | `POST /classify` with JPEG/PNG bytes and `X-Request-ID` | `site_id`, `request_id`, `workload_version`, `label`, `confidence`, `latency_ms`, `payload_bytes` |
+| `POST /stats` with the same input | Full-resolution RGB and grayscale statistics, dimensions, processing time and request metadata |
 
 For example, these PowerShell commands verify both `/echo` and `/classify` from the host:
 
@@ -36,6 +37,38 @@ curl.exe --fail-with-body -H "Content-Type: image/jpeg" -H "X-Request-ID: small-
 ```
 
 Run `docker compose run --rm pilot-check` to reapply the link toxics and repeat the check after a proxy restart. Run `docker compose down` to stop the pilot.
+
+## Reproduce the paired pilot
+
+Use Python 3.11+ on the host. Only its standard library and Docker Compose are needed. Start with the three-tier stack stopped. The first command builds the containers and replaces `results/pilot.jsonl` after both profiles pass. To preserve the checked-in run, add `--output results/my-pilot.jsonl`. The second command validates and summarizes the saved file without starting Docker.
+
+```sh
+python deploy/run_pilot.py
+python deploy/run_pilot.py --summary-only
+docker compose down
+```
+
+The pilot runs two warm trials per input in opposite site orders. See the [experiment notes](docs/feasibility-memo.md#3-paired-pilot-on-10-december-2026) for the two configurations, timing boundaries and observed results. To run the pinned workload, protocol and trace tests independently, use the test image.
+
+```sh
+docker build -f deploy/Dockerfile.base --target tests -t edge-offload-tests .
+docker run --rm --network none edge-offload-tests
+```
+
+## Check all three tiers
+
+Use Linux containers with cgroup v2. Stop the two-tier pilot first. The overlay adds a four-CPU cloud worker with two Nuclio workers, a separate proxy link and aggregate monitoring at both sites. Use the same Compose files for startup and shutdown.
+
+```sh
+docker compose -f docker-compose.yml -f deploy/tiers.yaml up --build -d --wait device edge cloud link
+docker compose -f docker-compose.yml -f deploy/tiers.yaml build pilot-check
+docker compose -f docker-compose.yml -f deploy/tiers.yaml run --rm -T pilot-check
+docker compose -f docker-compose.yml -f deploy/tiers.yaml down
+```
+
+The check configures both links, validates all 60 encodings on each tier, then generates eight concurrent clients per remote site. It checks that load reaches capacity and returns to idle. See [the recorded check](results/tier-check.json). After the check and before shutdown, inspect `/health` through localhost ports 18080 (edge) and 18081 (cloud). The cloud's 45 ms downstream delay and 2,560 KB/s upload cap are emulation assumptions in [topology.json](config/topology.json).
+
+In this mode, both requests and health checks traverse the same site proxy and gateway. `active_requests` counts work forwarded to Nuclio, including requests queued for a worker. It excludes the upload and downstream response delay. `capacity` counts Nuclio workers. `cpu_pct` samples the whole container every 250 ms relative to its CPU quota. The two-tier benchmark bypasses the monitoring gateway to preserve the original pilot path.
 
 ## Proposed Projects 2026
 

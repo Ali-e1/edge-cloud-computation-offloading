@@ -9,10 +9,10 @@ Built to satisfy the [course brief](README.md) as a **single-laptop emulation** 
 | Milestone | Codex parts | Deliverable |
 | --- | --- | --- |
 | 1. Workload & pilot | 01 | Shared CPU ONNX MobileNetV2 function, frozen encoded images, echo RTT + cheap control pilot |
-| 2. 3-tier laptop emulation | 02 | Reproducible Docker + Nuclio + Toxiproxy stack (device/edge/cloud) with `/health` load telemetry, parity tests, and one OpenFaaS CE smoke check |
+| 2. 3-tier laptop emulation | 02 | Reproducible Docker + Nuclio + Toxiproxy stack (device/edge/cloud) with `/health` load telemetry and parity tests |
 | 3. Adaptive dispatcher | 03 | EWMA latency + load placement, monotonic-deadline safe fallback, circuit breaker + offline autonomy |
 | 4. Core experiments & plots | 04 | Automated runner for all 4 experiments (`normal`, `overload`, `edge-failure`, `offline-recovery`), summary CSVs, and figures |
-| 5. Runtime comparison | 05 | Single-host Nuclio vs. OpenFaaS CE (`Kind` + local registry) benchmark on identical ONNX image & resource caps |
+| 5. Runtime comparison | 05 | After the exam minimum, smoke-test OpenFaaS and run a single-host Nuclio vs. OpenFaaS CE (`Kind` + local registry) benchmark on identical ONNX image & resource caps |
 | 6. Paper, demo & `exam-v1` | 06–07 | Architecture doc, optional post-minimum energy sensitivity estimate, clean checkout check on both laptops, 4–6 page paper, and 7–8 min live demo |
 
 ## 1. Shared workload & crossover pilot
@@ -23,12 +23,12 @@ In the initial pilot, record: (a) a small echo round trip, (b) a cheap statistic
 
 ## 2. Reproducible 3-tier laptop emulation
 
-Build one unified containerized setup via Docker Compose + Nuclio (`--platform local`) + Toxiproxy:
+Run the three-tier setup with Docker Compose, Nuclio's portable processor and Toxiproxy.
 
 - **Device tier:** Resource-capped container (`0.20 CPU` via `cpu_period=10000` / `cpu_quota=2000` to prevent 100 ms CFS burst bypass on short inferences, `512 MB RAM`, pinned 1 ONNX thread) executing `app/workload.py` locally and hosting the dispatcher.
-- **Edge tier:** Nuclio function container (`2.0 CPUs`, pre-baked `python:3.11-slim` + `onnxruntime` base image) behind **Toxiproxy** (configured baseline RTT + upload bandwidth limit).
+- **Edge tier:** Nuclio portable processor with one worker (`2.0 CPUs`, pre-baked `python:3.11-slim` + `onnxruntime` base image) behind **Toxiproxy** (configured baseline RTT + upload bandwidth limit).
 - **Cloud tier:** Nuclio function container (`4.0 CPUs`, multiple workers) behind **Toxiproxy** (higher RTT + upload bandwidth limit).
-- **Impaired health path & aggregate load:** Route both invocations and `/health` checks through the **same Toxiproxy links**. Expose aggregate load (`active_requests`, `capacity`, `cpu_pct`) via Nuclio's `:8080/metrics` or a thin ~40-line gateway/sidecar (never single-process Python handler globals).
+- **Health and load.** The monitored Compose overlay puts a gateway in each Nuclio container. Requests and health probes use the same site link. A gateway counts requests outstanding across all workers, reports configured worker capacity and samples cgroup CPU usage.
 
 Every invocation carries a `request_id` and encoded image bytes; every reply returns `request_id`, `site_id`, `workload_version`, predicted label/confidence, and worker execution time. Verify identical predictions across all three tiers before running experiments.
 
@@ -61,6 +61,8 @@ Replay the same frozen image sequence across **always-device**, **always-edge**,
 - **Routing & recovery:** Site split, retries, decision overhead, first-cut request outcome, offline steady-state local rate, and time to resume offloading after reconnect.
 
 ## 5. Focused runtime comparison (Nuclio vs. OpenFaaS CE)
+
+Start this comparison after measured latency/load placement and edge-stop recovery are working.
 
 Run a compact single-host comparison between **Nuclio (`--platform local`)** and **OpenFaaS CE on `Kind` with a local Docker registry** (required because OpenFaaS CE uses `imagePullPolicy: Always`). Share the exact same ONNX model, preprocessing, dependencies, and container CPU/RAM limits, differing only in a thin handler per runtime. Measure four numbers on the same laptop: **idle/active RAM**, **deploy-to-ready time**, **cold start**, and **warm median/p95 latency**—positioned specifically for our constrained offloading workload (acknowledging existing general Nuclio vs. OpenFaaS image-processing benchmarks).
 

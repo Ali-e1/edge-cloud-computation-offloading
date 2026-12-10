@@ -11,6 +11,16 @@ COPY app/__init__.py app/workload.py /opt/app/app/
 COPY data/mobilenetv2-12-int8.onnx /opt/app/data/mobilenetv2-12-int8.onnx
 ENV PYTHONPATH=/opt/app
 
+FROM workload-base AS tests
+COPY requirements.txt pytest.ini ./
+RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY app/nuclio_handler.py app/
+COPY deploy/*.py deploy/
+COPY tests/*.py tests/
+COPY config/topology.json config/
+COPY data/ data/
+CMD ["python", "-m", "pytest", "-q"]
+
 FROM workload-base AS nuclio-worker
 WORKDIR /opt/nuclio
 COPY --from=nuclio /home/nuclio/bin/processor /usr/local/bin/processor
@@ -19,5 +29,6 @@ RUN --mount=type=bind,from=nuclio,source=/home/nuclio/bin/py3.11-whl,target=/whe
     python -m pip install --no-index --find-links=/wheels nuclio-sdk msgpack
 
 COPY app/nuclio_handler.py /opt/nuclio/nuclio_handler.py
+COPY app/gateway.py /opt/app/app/
 COPY deploy/function.yaml /etc/nuclio/config/processor/processor.yaml
 CMD ["processor", "--config", "/etc/nuclio/config/processor/processor.yaml"]

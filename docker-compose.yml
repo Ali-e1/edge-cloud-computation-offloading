@@ -7,14 +7,16 @@ services:
       dockerfile: deploy/Dockerfile.base
       target: workload-base
     # 0.20 CPU via a 10 ms CFS period (avoids 100 ms burst bypass on short inferences)
-    cpu_period: 10000
-    cpu_quota: 2000
+    cpu_period: ${DEVICE_PERIOD:-10000}
+    cpu_quota: ${DEVICE_QUOTA:-2000}
     mem_limit: 512m
     environment:
       SITE_ID: device
       INTRA_OP_NUM_THREADS: "1"
     volumes:
       - ./data:/opt/app/data:ro
+      - ./deploy:/opt/app/deploy:ro
+      - ./config:/opt/app/config:ro
     command: ["sleep", "infinity"]
 
   edge:
@@ -52,13 +54,10 @@ services:
       retries: 3
 
   pilot-check:
-    image: python:3.11-slim-bookworm
+    extends: device
     depends_on:
       edge:
         condition: service_healthy
       link:
         condition: service_healthy
-    volumes:
-      - ./deploy/pilot_check.py:/pilot_check.py:ro
-      - ./data:/data:ro
-    command: ["python", "/pilot_check.py"]
+    command: ["python", "-m", "deploy.pilot_check"]

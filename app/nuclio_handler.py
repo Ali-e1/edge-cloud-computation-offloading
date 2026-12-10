@@ -8,7 +8,7 @@ import sys
 if "/opt/app" not in sys.path:
     sys.path.insert(0, "/opt/app")
 
-from app.workload import WORKLOAD_VERSION, classify_image
+from app.workload import WORKLOAD_VERSION, analyze_image_stats, classify_image
 
 SITE_ID = os.environ.get("SITE_ID", "edge")
 INTRA_OP_NUM_THREADS = int(os.environ.get("INTRA_OP_NUM_THREADS", "2"))
@@ -33,7 +33,7 @@ def handler(context, event):
             intra_op_num_threads=INTRA_OP_NUM_THREADS,
         )
 
-    if event.path not in ("/echo", "/classify"):
+    if event.path not in ("/echo", "/classify", "/stats"):
         return reply(404, error="Unknown endpoint")
     if event.method != "POST":
         return reply(405, headers={"Allow": "POST"}, error=f"Use POST for {event.path}")
@@ -51,6 +51,8 @@ def handler(context, event):
         )
 
     try:
+        if event.path == "/stats":
+            return reply(200, request_id=request_id, **analyze_image_stats(event.body))
         result = classify_image(
             event.body,
             intra_op_num_threads=INTRA_OP_NUM_THREADS,

@@ -1,0 +1,6 @@
+{
+  "device": {"period_us": 10000, "quota_us": 2000, "threads": 1},
+  "edge": {"port": 18080, "delay_ms": 5, "upload_kbps": 5120, "threads": 2, "capacity": 1},
+  "cloud": {"port": 18081, "delay_ms": 45, "upload_kbps": 2560, "threads": 2, "capacity": 2},
+  "original": {"period_us": 100000, "quota_us": 50000, "delay_ms": 20, "upload_kbps": 1024}
+}
