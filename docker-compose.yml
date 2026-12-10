@@ -1,0 +1,64 @@
+name: edge-offload-pilot
+
+services:
+  device:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.base
+      target: workload-base
+    # 0.20 CPU via a 10 ms CFS period (avoids 100 ms burst bypass on short inferences)
+    cpu_period: 10000
+    cpu_quota: 2000
+    mem_limit: 512m
+    environment:
+      SITE_ID: device
+      INTRA_OP_NUM_THREADS: "1"
+    volumes:
+      - ./data:/opt/app/data:ro
+    command: ["sleep", "infinity"]
+
+  edge:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.base
+      target: nuclio-worker
+    cpus: 2.0
+    mem_limit: 1024m
+    environment:
+      SITE_ID: edge
+      INTRA_OP_NUM_THREADS: "2"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - from urllib.request import urlopen; urlopen('http://127.0.0.1:8082/ready', timeout=2).close()
+      interval: 10s
+      timeout: 3s
+      start_interval: 1s
+      start_period: 20s
+      retries: 3
+
+  link:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    ports:
+      - "127.0.0.1:18080:18080"
+    healthcheck:
+      test: ["CMD", "/toxiproxy-cli", "list"]
+      interval: 10s
+      timeout: 3s
+      start_interval: 1s
+      start_period: 10s
+      retries: 3
+
+  pilot-check:
+    image: python:3.11-slim-bookworm
+    depends_on:
+      edge:
+        condition: service_healthy
+      link:
+        condition: service_healthy
+    volumes:
+      - ./deploy/pilot_check.py:/pilot_check.py:ro
+      - ./data:/data:ro
+    command: ["python", "/pilot_check.py"]

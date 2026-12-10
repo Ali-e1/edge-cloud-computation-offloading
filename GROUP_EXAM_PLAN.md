@@ -25,7 +25,7 @@ In the initial pilot, record: (a) a small echo round trip, (b) a cheap statistic
 
 Build one unified containerized setup via Docker Compose + Nuclio (`--platform local`) + Toxiproxy:
 
-- **Device tier:** Resource-capped container (`0.5 CPU`, `512 MB RAM`, pinned ONNX threads) executing `app/workload.py` locally and hosting the dispatcher.
+- **Device tier:** Resource-capped container (`0.20 CPU` via `cpu_period=10000` / `cpu_quota=2000` to prevent 100 ms CFS burst bypass on short inferences, `512 MB RAM`, pinned 1 ONNX thread) executing `app/workload.py` locally and hosting the dispatcher.
 - **Edge tier:** Nuclio function container (`2.0 CPUs`, pre-baked `python:3.11-slim` + `onnxruntime` base image) behind **Toxiproxy** (configured baseline RTT + upload bandwidth limit).
 - **Cloud tier:** Nuclio function container (`4.0 CPUs`, multiple workers) behind **Toxiproxy** (higher RTT + upload bandwidth limit).
 - **Impaired health path & aggregate load:** Route both invocations and `/health` checks through the **same Toxiproxy links**. Expose aggregate load (`active_requests`, `capacity`, `cpu_pct`) via Nuclio's `:8080/metrics` or a thin ~40-line gateway/sidecar (never single-process Python handler globals).

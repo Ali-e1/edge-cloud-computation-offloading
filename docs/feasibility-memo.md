@@ -18,7 +18,7 @@ We audited the active **ProSoDiAC** and **MDSLab** repositories so our project b
 The entire stack runs reproducibly on a laptop via **Docker (+ WSL2 on Windows)**:
 
 1. **Three resource-isolated tiers on one laptop:**
-   - **Device:** CPU-capped container (`0.5 CPU` primary profile, plus an optional `0.25 CPU` labeled constrained-board stress condition; `512 MB RAM`, pinned ONNX thread count) executing `app/workload.py` locally and hosting the adaptive dispatcher.
+   - **Device:** CPU-capped container (`0.20 CPU` via `cpu_period=10000` / `cpu_quota=2000` so short requests cannot bypass Linux's default 100 ms CFS window; `512 MB RAM`, pinned 1 ONNX thread) executing `app/workload.py` locally and hosting the adaptive dispatcher.
    - **Edge:** **Nuclio** (`nuctl deploy --platform local`, `2.0 CPUs`) behind **Toxiproxy** (configured RTT + upload bandwidth cap).
    - **Cloud:** **Nuclio** (`4.0 CPUs`, multiple workers) behind **Toxiproxy** (higher RTT + upload bandwidth cap).
    - Both invocations and `/health` checks traverse **Toxiproxy** so latency, upload bandwidth, silent blackhole timeouts, and full disconnections behave identically across Windows (WSL2), macOS, and Linux.

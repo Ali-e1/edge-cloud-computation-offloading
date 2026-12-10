@@ -8,6 +8,35 @@ Can a constrained device offload compute-heavy ML inference to edge or cloud whe
 | [Group exam plan](GROUP_EXAM_PLAN.md) | Milestones, 3-tier emulation topology, 4 experiments, Nuclio vs. OpenFaaS CE benchmark, and submission deliverables |
 | [Codex exam plan](CODEX_EXAM_PLAN.md) | 7 bounded build sessions with verification checks and checkpoint log |
 
+## Run the local edge pilot
+
+Start Docker with Linux containers and run these commands from the repository root. Compose builds a shared Python 3.11 + ONNX Runtime base image (`workload-base`), starts a constrained `device` container (`0.20 CPU` via `cpu_period=10000` / `cpu_quota=2000`, `512 MB RAM`, 1 ONNX thread), a two-CPU Nuclio `edge` worker (2 ONNX threads), Toxiproxy (`link`), and a one-shot `pilot-check`. [Nuclio portable execution](https://docs.nuclio.io/en/stable/reference/runtimes/python/python-reference.html#portable-execution)
+
+```sh
+docker compose up --build -d
+docker compose logs -f pilot-check
+```
+
+A passing check prints a JSON record with `site_id=edge`, the original request ID, a verified 256-byte echo SHA-256 and round-trip time, plus validated `/classify` predictions (`imagenet:285`) and timings for `data/small/cat.jpg` and `data/large/cat.jpg`. The checker then exits with code 0 while `device`, `edge`, and `link` keep running.
+
+The host endpoint is bound to `127.0.0.1:18080`. All requests below pass through Toxiproxy, calibrated to a realistic local Wi-Fi edge link (`5 ms` downstream delay, `5,120 KB/s` ≈ 40 Mbps upstream cap).
+
+| Request | Response |
+| --- | --- |
+| `GET /health` | Worker readiness, `site_id`, `workload_version`, and ONNX thread count |
+| `POST /echo` with raw bytes and `X-Request-ID` | `site_id`, `request_id`, payload size, and SHA-256 of the received bytes |
+| `POST /classify` with JPEG/PNG bytes and `X-Request-ID` | `site_id`, `request_id`, `workload_version`, `label`, `confidence`, `latency_ms`, `payload_bytes` |
+
+For example, these PowerShell commands verify both `/echo` and `/classify` from the host:
+
+```powershell
+curl.exe --fail-with-body -H "Content-Type: image/jpeg" -H "X-Request-ID: small-echo-1" --data-binary "@data/small/cat.jpg" http://127.0.0.1:18080/echo
+Get-FileHash -Algorithm SHA256 data/small/cat.jpg
+curl.exe --fail-with-body -H "Content-Type: image/jpeg" -H "X-Request-ID: small-cls-1" --data-binary "@data/small/cat.jpg" http://127.0.0.1:18080/classify
+```
+
+Run `docker compose run --rm pilot-check` to reapply the link toxics and repeat the check after a proxy restart. Run `docker compose down` to stop the pilot.
+
 ## Proposed Projects 2026
 
 **UNIVERSITY OF MESSINA · DEPARTMENT OF ENGINEERING**
