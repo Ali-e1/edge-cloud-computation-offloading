@@ -11,16 +11,24 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 import io
+import platform
 
 import numpy as np
 import onnxruntime as ort
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 
 WORKLOAD_VERSION = "mobilenetv2-int8-v1"
 MODEL_PATH = Path(__file__).resolve().parents[1] / "data" / "mobilenetv2-12-int8.onnx"
 INPUT_SIZE = (224, 224)
 _MEAN = np.asarray([0.485, 0.456, 0.406], dtype=np.float32).reshape(1, 3, 1, 1)
 _STD = np.asarray([0.229, 0.224, 0.225], dtype=np.float32).reshape(1, 3, 1, 1)
+
+
+def expected_confidence(sample: dict) -> float:
+    """Use a measured CPU-specific reference only where the two builds diverge."""
+    if platform.machine().lower() in {"arm64", "aarch64"}:
+        return sample.get("confidence_arm64", sample["confidence"])
+    return sample["confidence"]
 
 
 @lru_cache(maxsize=8)
@@ -116,22 +124,21 @@ def analyze_image_stats(
     try:
         with Image.open(io.BytesIO(image_bytes)) as source:
             rgb_image = ImageOps.exif_transpose(source).convert("RGB")
-            pixels = np.asarray(rgb_image, dtype=np.float64)
-            grayscale = np.asarray(rgb_image.convert("L"), dtype=np.float64)
+            # Histograms avoid several full-resolution float64 arrays on the device.
+            rgb = ImageStat.Stat(rgb_image)
+            grayscale = ImageStat.Stat(rgb_image.convert("L"))
             width, height = rgb_image.size
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise ValueError("image_bytes must contain a valid encoded image") from exc
 
-    channel_means = pixels.mean(axis=(0, 1))
-    channel_stds = pixels.std(axis=(0, 1))
     return {
         "width": int(width),
         "height": int(height),
         "aspect_ratio": float(width / height),
-        "rgb_means": [float(value) for value in channel_means],
-        "rgb_stds": [float(value) for value in channel_stds],
-        "grayscale_brightness": float(grayscale.mean()),
-        "grayscale_contrast": float(grayscale.std()),
+        "rgb_means": rgb.mean,
+        "rgb_stds": rgb.stddev,
+        "grayscale_brightness": grayscale.mean[0],
+        "grayscale_contrast": grayscale.stddev[0],
         "payload_bytes": len(image_bytes),
         "latency_ms": float((perf_counter() - started) * 1000.0),
         "workload_version": workload_version,

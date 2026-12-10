@@ -1,22 +1,40 @@
+import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
+from PIL import Image, ImageOps
 
-from app.workload import WORKLOAD_VERSION, analyze_image_stats, classify_image
+from app.workload import WORKLOAD_VERSION, analyze_image_stats, classify_image, expected_confidence
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = ROOT / "data" / "small" / "cat.jpg"
+DATA = ROOT / "data"
+KNOWN = json.loads((DATA / "known_answers.json").read_text())
 
 
-@pytest.mark.parametrize("relative", ["small/cat.jpg", "large/cat.jpg"])
+def test_frozen_corpus_and_model():
+    checksums = json.loads((DATA / "sha256.json").read_text())
+    images = {path.relative_to(DATA).as_posix() for path in DATA.glob("*/*.jpg")}
+    assert KNOWN["workload_version"] == WORKLOAD_VERSION
+    assert len(images) == 60
+    assert images == set(KNOWN["answers"])
+    assert {name[6:] for name in images if name.startswith("small/")} == {
+        name[6:] for name in images if name.startswith("large/")
+    }
+    assert set(checksums) == images | {KNOWN["model"]}
+    for path, digest in checksums.items():
+        assert hashlib.sha256((DATA / path).read_bytes()).hexdigest() == digest, path
+
+
+@pytest.mark.parametrize("relative", sorted(KNOWN["answers"]))
 def test_known_answer_and_json_output(relative):
-    known = json.loads((ROOT / "data" / "known_answers.json").read_text())
-    image_path = ROOT / "data" / relative
-    sample = known["answers"][relative]
+    image_path = DATA / relative
+    sample = KNOWN["answers"][relative]
     result = classify_image(image_path.read_bytes())
     assert result["label"] == sample["label"]
-    assert result["confidence"] == pytest.approx(sample["confidence"], abs=1e-7)
+    assert result["confidence"] == pytest.approx(expected_confidence(sample), abs=1e-7)
     assert result["payload_bytes"] == image_path.stat().st_size
     assert result["latency_ms"] >= 0
     assert set(result) == {"label", "confidence", "latency_ms", "payload_bytes"}
@@ -65,6 +83,20 @@ def test_stats_returns_image_dimensions_and_channel_statistics():
     assert result["payload_bytes"] == IMAGE.stat().st_size
     assert result["latency_ms"] >= 0
     assert result["workload_version"] == "image-stats-v1"
+
+
+@pytest.mark.parametrize("relative", ["small/cat.jpg", "large/airplane.jpg"])
+def test_histograms_match_full_resolution_statistics(relative):
+    path = DATA / relative
+    result = analyze_image_stats(path.read_bytes())
+    with Image.open(path) as source:
+        image = ImageOps.exif_transpose(source).convert("RGB")
+        gray = np.asarray(image.convert("L"))
+        rgb = np.asarray(image)
+    assert result["rgb_means"] == pytest.approx(rgb.mean(axis=(0, 1)), abs=1e-8)
+    assert result["rgb_stds"] == pytest.approx(rgb.std(axis=(0, 1)), abs=1e-8)
+    assert result["grayscale_brightness"] == pytest.approx(gray.mean(), abs=1e-8)
+    assert result["grayscale_contrast"] == pytest.approx(gray.std(), abs=1e-8)
 
 
 def test_stats_rejects_malformed_image_bytes():

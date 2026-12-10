@@ -1,6 +1,14 @@
 # Frozen workload data
 
-This directory contains a shared CPU inference model and 30 distinct, non-personal photograph sources. Each source is encoded as a compact JPEG in `small/` and a higher-resolution JPEG in `large/`; `known_answers.json` freezes the expected predictions and encoded byte counts.
+This directory contains a shared CPU inference model and 30 public source images. Each source has a compact JPEG in `small/` and a higher-resolution JPEG in `large/`. The licensing entries below come from the dataset contributor. Some scenes include people or vehicle plates. Review those images against the course data rule before submission.
+
+## Reproducible reference outputs
+
+`sha256.json` freezes the model and all 60 JPEGs. `known_answers.json` records regression expectations for those exact bytes in the pinned Linux containers. These are model outputs, not human annotations. Compare each encoding separately.
+
+On 10 December 2026 the supplied [PR #3](https://github.com/Ali-e1/edge-cloud-computation-offloading/pull/3) manifest (preserved as `pr3_answers.json`) differed from Linux x86-64 on 24 labels and 60 confidences at absolute tolerance 1e-7. The same 24 labels differed under emulated Linux ARM64. The x86-64 predictions were cross-checked with one and two inference threads and a separate session with graph optimization disabled. Linux ARM64 under QEMU matched all 60 x86-64 labels. Only `large/colosseum.jpg` required a distinct ARM64 confidence at the original 1e-7 tolerance. No model or image bytes changed.
+
+Repeat the full check on native Apple hardware before release. The discrepancy with the original manifest remains unexplained. Record architecture, package versions, hashes and preprocessing if the native results differ. Emulation was used only for correctness checks.
 
 ## Image sources and licences
 

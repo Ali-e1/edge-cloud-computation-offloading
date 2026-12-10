@@ -3,303 +3,304 @@
   "model": "mobilenetv2-12-int8.onnx",
   "answers": {
     "small/airplane.jpg": {
-      "label": "imagenet:395",
-      "confidence": 0.09200509459665325,
+      "label": "imagenet:2",
+      "confidence": 0.13121085205418137,
       "payload_bytes": 3705
     },
     "small/apple.jpg": {
       "label": "imagenet:948",
-      "confidence": 0.5534489365610947,
+      "confidence": 0.36099277122175766,
       "payload_bytes": 17219
     },
     "small/banana.jpg": {
       "label": "imagenet:937",
-      "confidence": 0.7521660974755918,
+      "confidence": 0.7114039786790087,
       "payload_bytes": 18426
     },
     "small/bicycle.jpg": {
-      "label": "imagenet:444",
-      "confidence": 0.35449997757088103,
+      "label": "imagenet:671",
+      "confidence": 0.3525135737904905,
       "payload_bytes": 17052
     },
     "small/broccoli.jpg": {
       "label": "imagenet:925",
-      "confidence": 0.2839920847461787,
+      "confidence": 0.246574564247073,
       "payload_bytes": 14958
     },
     "small/bus.jpg": {
       "label": "imagenet:654",
-      "confidence": 0.8297814367290347,
+      "confidence": 0.8642448627537195,
       "payload_bytes": 19561
     },
     "small/car.jpg": {
-      "label": "imagenet:705",
-      "confidence": 0.1960411985540444,
+      "label": "imagenet:660",
+      "confidence": 0.20843520049480319,
       "payload_bytes": 17191
     },
     "small/cat.jpg": {
       "label": "imagenet:285",
-      "confidence": 0.4261951650050824,
+      "confidence": 0.4528888154706359,
       "payload_bytes": 12242
     },
     "small/clock.jpg": {
       "label": "imagenet:409",
-      "confidence": 0.6883584639732951,
+      "confidence": 0.6163084256501454,
       "payload_bytes": 17611
     },
     "small/colosseum.jpg": {
-      "label": "imagenet:888",
-      "confidence": 0.21475024659432881,
+      "label": "imagenet:873",
+      "confidence": 0.4548627519883135,
       "payload_bytes": 18538
     },
     "small/dog.jpg": {
       "label": "imagenet:246",
-      "confidence": 0.2954287376007783,
+      "confidence": 0.24531989430507753,
       "payload_bytes": 15109
     },
     "small/eagle.jpg": {
-      "label": "imagenet:117",
-      "confidence": 0.5060305930760166,
+      "label": "imagenet:22",
+      "confidence": 0.9656978383910927,
       "payload_bytes": 9703
     },
     "small/eiffel_tower.jpg": {
-      "label": "imagenet:538",
-      "confidence": 0.26969703176805915,
+      "label": "imagenet:832",
+      "confidence": 0.20276933114619924,
       "payload_bytes": 9983
     },
     "small/elephant.jpg": {
-      "label": "imagenet:534",
-      "confidence": 0.1484048937223208,
+      "label": "imagenet:743",
+      "confidence": 0.21179674925458755,
       "payload_bytes": 19065
     },
     "small/giraffe.jpg": {
       "label": "imagenet:293",
-      "confidence": 0.9027185026095792,
+      "confidence": 0.8573594761227018,
       "payload_bytes": 12213
     },
     "small/golden_gate_bridge.jpg": {
       "label": "imagenet:978",
-      "confidence": 0.9127674011561058,
+      "confidence": 0.8682714840580793,
       "payload_bytes": 5461
     },
     "small/guitar.jpg": {
       "label": "imagenet:402",
-      "confidence": 0.6480391652605106,
+      "confidence": 0.9061160323541132,
       "payload_bytes": 11390
     },
     "small/horse.jpg": {
       "label": "imagenet:603",
-      "confidence": 0.35902720432289514,
+      "confidence": 0.705329122195161,
       "payload_bytes": 18378
     },
     "small/lighthouse.jpg": {
-      "label": "imagenet:668",
-      "confidence": 0.11887171336961894,
+      "label": "imagenet:913",
+      "confidence": 0.2607541616696958,
       "payload_bytes": 13135
     },
     "small/lion.jpg": {
       "label": "imagenet:291",
-      "confidence": 0.9872570188389848,
+      "confidence": 0.9986898334082469,
       "payload_bytes": 18779
     },
     "small/motorcycle.jpg": {
-      "label": "imagenet:586",
-      "confidence": 0.2803707763540939,
+      "label": "imagenet:665",
+      "confidence": 0.1756152051633975,
       "payload_bytes": 15892
     },
     "small/piano.jpg": {
-      "label": "imagenet:753",
-      "confidence": 0.36366527918931857,
+      "label": "imagenet:811",
+      "confidence": 0.20585306682513044,
       "payload_bytes": 7368
     },
     "small/pizza.jpg": {
-      "label": "imagenet:692",
-      "confidence": 0.17509324330267206,
+      "label": "imagenet:963",
+      "confidence": 0.8541241233629486,
       "payload_bytes": 19877
     },
     "small/red_fox.jpg": {
-      "label": "imagenet:282",
-      "confidence": 0.2639785415440662,
+      "label": "imagenet:173",
+      "confidence": 0.3880461239212965,
       "payload_bytes": 17827
     },
     "small/ship.jpg": {
       "label": "imagenet:724",
-      "confidence": 0.7395049074910924,
+      "confidence": 0.6133461098767932,
       "payload_bytes": 19105
     },
     "small/strawberry.jpg": {
-      "label": "imagenet:925",
-      "confidence": 0.2148275790297367,
+      "label": "imagenet:415",
+      "confidence": 0.13115010680433736,
       "payload_bytes": 10529
     },
     "small/tiger.jpg": {
-      "label": "imagenet:288",
-      "confidence": 0.7151437544182008,
+      "label": "imagenet:290",
+      "confidence": 0.6453957518920141,
       "payload_bytes": 20211
     },
     "small/train.jpg": {
-      "label": "imagenet:820",
-      "confidence": 0.9352125955030318,
+      "label": "imagenet:517",
+      "confidence": 0.21411712064988328,
       "payload_bytes": 15658
     },
     "small/trumpet.jpg": {
       "label": "imagenet:513",
-      "confidence": 0.9350661054019627,
+      "confidence": 0.8317499591573412,
       "payload_bytes": 15148
     },
     "small/violin.jpg": {
       "label": "imagenet:889",
-      "confidence": 0.7232275651606379,
+      "confidence": 0.7541476746324004,
       "payload_bytes": 7174
     },
     "large/airplane.jpg": {
       "label": "imagenet:908",
-      "confidence": 0.17761615230543673,
+      "confidence": 0.4471332924716574,
       "payload_bytes": 415144
     },
     "large/apple.jpg": {
       "label": "imagenet:948",
-      "confidence": 0.33357765638316866,
+      "confidence": 0.36373892124711416,
       "payload_bytes": 504534
     },
     "large/banana.jpg": {
       "label": "imagenet:937",
-      "confidence": 0.6182836098368766,
+      "confidence": 0.47474812665538785,
       "payload_bytes": 364818
     },
     "large/bicycle.jpg": {
       "label": "imagenet:671",
-      "confidence": 0.31000756251240497,
+      "confidence": 0.8048467303689775,
       "payload_bytes": 515623
     },
     "large/broccoli.jpg": {
       "label": "imagenet:809",
-      "confidence": 0.4037478929250431,
+      "confidence": 0.3017072303415407,
       "payload_bytes": 465547
     },
     "large/bus.jpg": {
       "label": "imagenet:654",
-      "confidence": 0.6710984666730592,
+      "confidence": 0.8020908744300663,
       "payload_bytes": 561712
     },
     "large/car.jpg": {
       "label": "imagenet:511",
-      "confidence": 0.4574125707266692,
+      "confidence": 0.46012673075814653,
       "payload_bytes": 447861
     },
     "large/cat.jpg": {
       "label": "imagenet:285",
-      "confidence": 0.7415896552917951,
+      "confidence": 0.48770224630349235,
       "payload_bytes": 330077
     },
     "large/clock.jpg": {
       "label": "imagenet:409",
-      "confidence": 0.6529202327641185,
+      "confidence": 0.6173286861438159,
       "payload_bytes": 553217
     },
     "large/colosseum.jpg": {
-      "label": "imagenet:483",
-      "confidence": 0.40563494614790935,
+      "label": "imagenet:663",
+      "confidence": 0.22780739460191451,
+      "confidence_arm64": 0.2278069561229713,
       "payload_bytes": 453780
     },
     "large/dog.jpg": {
       "label": "imagenet:246",
-      "confidence": 0.3347045496540753,
+      "confidence": 0.5003323512330153,
       "payload_bytes": 463978
     },
     "large/eagle.jpg": {
       "label": "imagenet:22",
-      "confidence": 0.641077901514186,
+      "confidence": 0.9781085989451144,
       "payload_bytes": 425860
     },
     "large/eiffel_tower.jpg": {
-      "label": "imagenet:538",
-      "confidence": 0.18891702658638257,
+      "label": "imagenet:832",
+      "confidence": 0.4468462871536179,
       "payload_bytes": 454980
     },
     "large/elephant.jpg": {
       "label": "imagenet:233",
-      "confidence": 0.30409799842049884,
+      "confidence": 0.18914497991351387,
       "payload_bytes": 251295
     },
     "large/giraffe.jpg": {
       "label": "imagenet:293",
-      "confidence": 0.786377885630254,
+      "confidence": 0.4734646763203978,
       "payload_bytes": 550138
     },
     "large/golden_gate_bridge.jpg": {
       "label": "imagenet:978",
-      "confidence": 0.8206272824848315,
+      "confidence": 0.8229743023233651,
       "payload_bytes": 420992
     },
     "large/guitar.jpg": {
       "label": "imagenet:402",
-      "confidence": 0.8892661712288833,
+      "confidence": 0.993257752918764,
       "payload_bytes": 491064
     },
     "large/horse.jpg": {
       "label": "imagenet:603",
-      "confidence": 0.7382423717215578,
+      "confidence": 0.90139076381445,
       "payload_bytes": 494194
     },
     "large/lighthouse.jpg": {
-      "label": "imagenet:460",
-      "confidence": 0.1331648282568323,
+      "label": "imagenet:437",
+      "confidence": 0.40944857138256474,
       "payload_bytes": 499709
     },
     "large/lion.jpg": {
       "label": "imagenet:291",
-      "confidence": 0.9851273070752662,
+      "confidence": 0.9736795527464664,
       "payload_bytes": 537538
     },
     "large/motorcycle.jpg": {
-      "label": "imagenet:870",
-      "confidence": 0.1875851045144081,
+      "label": "imagenet:665",
+      "confidence": 0.29140583674495835,
       "payload_bytes": 561622
     },
     "large/piano.jpg": {
-      "label": "imagenet:769",
-      "confidence": 0.312971345425608,
+      "label": "imagenet:729",
+      "confidence": 0.1401228893699536,
       "payload_bytes": 327494
     },
     "large/pizza.jpg": {
       "label": "imagenet:963",
-      "confidence": 0.35656247423037224,
+      "confidence": 0.7914236927511908,
       "payload_bytes": 454640
     },
     "large/red_fox.jpg": {
-      "label": "imagenet:282",
-      "confidence": 0.24542030058063322,
+      "label": "imagenet:274",
+      "confidence": 0.603008404176323,
       "payload_bytes": 591438
     },
     "large/ship.jpg": {
       "label": "imagenet:724",
-      "confidence": 0.8227872617881935,
+      "confidence": 0.6890886860614337,
       "payload_bytes": 525261
     },
     "large/strawberry.jpg": {
-      "label": "imagenet:438",
-      "confidence": 0.08143992011380025,
+      "label": "imagenet:930",
+      "confidence": 0.1051528769229546,
       "payload_bytes": 483861
     },
     "large/tiger.jpg": {
-      "label": "imagenet:288",
-      "confidence": 0.8267728162933985,
+      "label": "imagenet:282",
+      "confidence": 0.3191699558930981,
       "payload_bytes": 507820
     },
     "large/train.jpg": {
       "label": "imagenet:820",
-      "confidence": 0.9156082603600236,
+      "confidence": 0.19422380747954884,
       "payload_bytes": 499802
     },
     "large/trumpet.jpg": {
       "label": "imagenet:513",
-      "confidence": 0.9767547365490417,
+      "confidence": 0.97095393252137,
       "payload_bytes": 470667
     },
     "large/violin.jpg": {
-      "label": "imagenet:889",
-      "confidence": 0.9039572890808998,
+      "label": "imagenet:486",
+      "confidence": 0.4999982365511166,
       "payload_bytes": 328644
     }
   }
