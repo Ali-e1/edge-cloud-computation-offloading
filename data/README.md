@@ -1,35 +1,46 @@
 # Frozen workload data
 
-This directory contains the shared CPU inference model and encoded image inputs
-for `app.workload.classify_image`. Keep input bytes frozen when comparing sites.
+This directory contains a shared CPU inference model and 30 distinct, non-personal photograph sources. Each source is encoded as a compact JPEG in `small/` and a higher-resolution JPEG in `large/`; `known_answers.json` freezes the expected predictions and encoded byte counts.
 
-## Layout and payload classes
+## Image sources and licences
 
-- `small/` contains compact JPEG inputs (currently about 12 KB).
-- `large/` contains larger JPEG inputs (currently about 330 KB).
-- `known_answers.json` freezes expected top-1 label, confidence, and byte count.
-- Add images to either tier as the collection grows toward roughly 30 samples;
-  record each image's source and licence here and add its expected output to
-  `known_answers.json`.
+Each photograph below is from Wikimedia Commons. Its file page records the author and CC0 or public-domain status. The additional `small/` files have a 224-pixel longest edge; the original cat image remains at its existing 320-pixel size. The `large/` files target 250–600 KB. The cat pair is derived from its Commons source.
 
-The initial tiers are two deterministic JPEG encodings derived from one source
-photograph so the payload classes can be exercised immediately. They are not
-independent photographs. The source is “Picture of cat.jpg” by Theeyes 07,
-released under CC0 1.0; it contains no personal data:
-[Wikimedia Commons file page](https://commons.wikimedia.org/wiki/File:Picture_of_cat.jpg).
-The small file is a 320-pixel JPEG at quality 78; the large file is an 1800-pixel
-JPEG at quality 94.
+| Image | Creator | Licence | Source |
+|---|---|---|---|
+| `airplane.jpg` | Yannkemper | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AAirplane%21.jpg) |
+| `apple.jpg` | Eunice Ameh | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AApple_fruit_in_illorin.jpg) |
+| `banana.jpg` | ArulkumarRajamani | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3ABanana_pic.jpg) |
+| `bicycle.jpg` | Wilfredo Rodríguez | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3ABike_on_a_snowy_street_in_Quebec_City_at_night.jpg) |
+| `broccoli.jpg` | Andy Li | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3ABroccoli_and_cheddar_soup_-_Pausa_Cafe%2C_Dunelm_Shoreham_2026-01-13.jpg) |
+| `bus.jpg` | Ryanandlenny | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3AVWBus.jpg) |
+| `car.jpg` | TheSaturnLover | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AWeird_classic_car_I_saw_at_work.jpg) |
+| `cat.jpg` | Theeyes 07 | CC0 1.0 | [Picture of cat.jpg](https://commons.wikimedia.org/wiki/File:Picture_of_cat.jpg) |
+| `clock.jpg` | Amitbalani | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AAntique_wall_clock.jpg) |
+| `colosseum.jpg` | Jebulon | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AArch_Colosseum_Rome_Italy.jpg) |
+| `dog.jpg` | Wilfredo Rodríguez | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3ADog_in_Chacachacare.jpg) |
+| `eagle.jpg` | U.S. Fish and Wildlife Service | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3ABald_eagle.jpg) |
+| `eiffel_tower.jpg` | José Rosael, Hélio Nobre, Museu Paulista da USP | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3AContorno_da_Torre_Eiffel_com_o_Dirig%C3%ADvel_N%C2%BA6_-_1-13651-0000-0000%2C_Acervo_do_Museu_Paulista_da_USP.jpg) |
+| `elephant.jpg` | Universal | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3ACharlie_big_Universal_elephant.jpg) |
+| `giraffe.jpg` | safaritravelplus | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AAdult_Giraffe.jpg) |
+| `golden_gate_bridge.jpg` | Brocken Inaglory | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3ACrissy_Field_beach_and_Golden_Gate_Bridge.jpg) |
+| `guitar.jpg` | Piqsels contributor | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AFender_California_Series_Acoustic_Guitar_%28serial_no._CSC10001615%29_%282018-04-26_13.21.46_Piqsels.com_id_olkmb%29.jpg) |
+| `horse.jpg` | George Chernilevsky | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3AHorse-drawn_sleighs_2012_G1.jpg) |
+| `lighthouse.jpg` | Jebulon | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3ALighthouse_Chania_evening_sun.jpg) |
+| `lion.jpg` | Ken Stansell, U.S. Fish and Wildlife Service | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3AAfrican_lion_hd.jpg) |
+| `motorcycle.jpg` | ACP Magazines Ltd. | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3AMale_Motorcycle_rider_posing_with_a_Rudge_racing_bike%2C_No._45.jpg) |
+| `piano.jpg` | Bartolomeo Cristofori | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AGrand_Piano_MET_129110.jpg) |
+| `pizza.jpg` | JAYASHREESATHIYAMOORTHY | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AFood_photography..pizza.jpg) |
+| `red_fox.jpg` | Wilhelm Kuhnert | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3ACommon_foxes_in_the_snow.jpg) |
+| `ship.jpg` | Public Domain Images | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3ASailing_ship.jpg) |
+| `strawberry.jpg` | Fumikas Sagisavas | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3ACanned_pear_juice_strawberry_%F0%9F%A5%AB.jpg) |
+| `tiger.jpg` | Derek and Julie Ramsey, edit by Chris huh | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3AAmur_Tiger_Panthera_tigris_altaica_Eye_2112px_edit.jpg) |
+| `train.jpg` | Karora | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3AJA1271_crossing_the_Otaki_River.jpg) |
+| `trumpet.jpg` | José-Manuel Benito | Public domain | [Commons file page](https://commons.wikimedia.org/wiki/File%3APocket_trumpet.jpg) |
+| `violin.jpg` | Smithsonian | CC0 | [Commons file page](https://commons.wikimedia.org/wiki/File%3AGinger_Smock%27s_violin%2C_at_the_Smithsonian.jpg) |
 
 ## Model
 
-`mobilenetv2-12-int8.onnx` is the ONNX Model Zoo quantized MobileNetV2 INT8
-artifact, Apache-2.0 licensed. Download source:
-[ONNX Model Zoo on Hugging Face](https://huggingface.co/onnxmodelzoo/mobilenetv2-12-int8).
-The model expects RGB float input shaped `1x3x224x224`. The workload applies EXIF
-orientation, RGB conversion, bilinear fit, `[0,1]` scaling, and ImageNet mean/std
-normalization. Inference is pinned to ONNX Runtime's CPU execution provider.
+`mobilenetv2-12-int8.onnx` is the ONNX Model Zoo quantized MobileNetV2 INT8 artifact, Apache-2.0 licensed. Download source: [ONNX Model Zoo on Hugging Face](https://huggingface.co/onnxmodelzoo/mobilenetv2-12-int8).
 
-`imagenet:N` labels are stable zero-based ImageNet output class indices. The
-returned confidence is the softmax probability for the top class. The timing is
-model execution time in milliseconds; payload bytes count the original encoded
-image, not the preprocessed tensor.
+The model expects RGB float input shaped `1x3x224x224`. The workload applies EXIF orientation, RGB conversion, bilinear fit, `[0,1]` scaling, and ImageNet mean/std normalization. Inference is pinned to ONNX Runtime CPU execution. `imagenet:N` labels are stable zero-based ImageNet class indices. The returned confidence is the top-class softmax probability; `payload_bytes` counts the original encoded image.
