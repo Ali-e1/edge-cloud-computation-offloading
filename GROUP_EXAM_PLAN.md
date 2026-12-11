@@ -4,7 +4,7 @@
 
 Built to satisfy the [course brief](README.md) as a **single-laptop emulation** (`Docker + Nuclio + Toxiproxy`, no physical hardware required) targeting tag `exam-v1`.
 
-**Team split.** Ali and Hira divide into **Infrastructure & Runtime Lead** (Docker/Nuclio packaging, Toxiproxy RTT/bandwidth/faults, aggregate load telemetry, OpenFaaS CE comparison) and **Workload & Dispatcher Lead** (ONNX MobileNetV2 workload, encoded image dataset, adaptive routing/failover/offline policy, experiment runner & plots). Both run the fault demos, inspect raw traces, and reproduce the full pipeline on their own laptops from a clean checkout.
+**Team split.** Ali leads infrastructure and runtime, including Docker/Nuclio packaging, Toxiproxy link settings and faults, aggregate load telemetry, and the OpenFaaS CE comparison. Hira leads the workload and dispatcher, including ONNX MobileNetV2 inference, the encoded image dataset, adaptive routing and failover, the offline policy, the experiment runner, and plots. Both run the fault demos, inspect raw traces, and reproduce the full pipeline on their own laptops from a clean checkout.
 
 | Milestone | Codex parts | Deliverable |
 | --- | --- | --- |
