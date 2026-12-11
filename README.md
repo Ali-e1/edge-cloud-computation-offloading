@@ -70,6 +70,24 @@ The check configures both links, validates all 60 encodings on each tier, then g
 
 In this mode, both requests and health checks traverse the same site proxy and gateway. `active_requests` counts work forwarded to Nuclio, including requests queued for a worker. It excludes the upload and downstream response delay. `capacity` counts Nuclio workers. `cpu_pct` samples the whole container every 250 ms relative to its CPU quota. The two-tier benchmark bypasses the monitoring gateway to preserve the original pilot path.
 
+### Settings for the dispatcher
+
+All four policies use the **1,000 ms** deadline in [config/topology.json](config/topology.json), measured with a monotonic clock from request issue. Before an adaptive remote attempt, reserve **40 ms** for local completion on a small image or **430 ms** on a large image. Start locally when the remaining budget is at or below the reserve. Otherwise cap the first remote attempt at the smaller of **600 ms** and the remaining time less that reserve. A remote is saturated when `active_requests / capacity >= 1.0` or `cpu_pct >= 90`. Missing or stale health also makes a remote ineligible for adaptive placement.
+
+The reserves use the nearest-rank p95 of warm device classification in the calibrated [pilot](results/pilot.jsonl). The 57th of 60 sorted observations was 26.97 ms for small inputs and 341.78 ms for large ones. We added 25% and rounded **up** to the next 10 ms. The common deadline and first-attempt ceiling are experiment settings. Using the same deadline across policies lets us count on-time results consistently. The load threshold excludes a remote once all worker slots are occupied, with a second threshold for CPU pressure.
+
+### Reproduce the infrastructure fault checks
+
+Run this command from the repository root with Docker using Linux containers and Python 3.11+ on the host.
+
+```sh
+python experiments/faults.py --output results/my-fault-controls.json
+```
+
+The command creates a disposable Compose project with private ports, verifies predictions on all three tiers, and checks load at the edge and cloud. The Nuclio handler logs receipt of one designated request ID and holds that request. The host observes the matching log and kills that edge container. The scripted device client must observe the disconnect within its first-attempt budget and validate the same image locally under the same ID before the original deadline.
+
+The command then restarts the edge, disables both Toxiproxy links, checks that both health probes fail, and runs three local predictions. After restoring both links it validates one remote prediction at each site and removes the test stack. The [saved report](results/fault-controls.json) records these fixed steps. Part 03 will exercise automatic placement and recovery through Hira’s dispatcher.
+
 ## Proposed Projects 2026
 
 **UNIVERSITY OF MESSINA · DEPARTMENT OF ENGINEERING**

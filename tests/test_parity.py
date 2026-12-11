@@ -2,11 +2,15 @@
 
 import json
 from types import SimpleNamespace
+from unittest.mock import Mock
+from urllib.error import HTTPError, URLError
 
 import pytest
 
+from app import nuclio_handler
 from app.nuclio_handler import handler
 from deploy import pilot_check as pilot
+from deploy.fault_probe import expect_disconnect
 from deploy.run_pilot import validate_trace
 
 
@@ -29,11 +33,35 @@ def test_stats_api():
     assert invoke("/stats", payload, "")[0] == 400
 
 
+def test_only_armed_edge_classification_holds(monkeypatch):
+    log = []
+    monkeypatch.setattr(nuclio_handler, "SITE_ID", "edge")
+    monkeypatch.setattr(nuclio_handler, "FAULT_HOLD_ID", "target")
+    monkeypatch.setattr(nuclio_handler, "sleep", lambda seconds: log.append(seconds))
+    context = SimpleNamespace(Response=lambda **fields: fields, logger=SimpleNamespace(info=log.append))
+    event = SimpleNamespace(path="/classify", method="POST", body=b"invalid",
+                            get_header=lambda name: "target")
+    assert handler(context, event)["status_code"] == 503
+    assert log == ["fault-accepted target", 8]
+    assert invoke("/classify", b"invalid", "other")[0] == 400
+    assert invoke("/echo", b"payload", "target")[0] == 200
+    monkeypatch.setattr(nuclio_handler, "SITE_ID", "cloud")
+    assert invoke("/classify", b"invalid", "target")[0] == 400
+
+
+def test_timeout_or_http_error_cannot_pass_as_a_crash():
+    refused = Mock(side_effect=URLError(ConnectionRefusedError()))
+    assert expect_disconnect(refused) == "ConnectionRefusedError"
+    for error in (TimeoutError(), URLError(TimeoutError()), HTTPError("/health", 503, "busy", {}, None)):
+        with pytest.raises(type(error)):
+            expect_disconnect(Mock(side_effect=error))
+
+
 @pytest.mark.parametrize("bad_field", ["site_id", "request_id"])
 def test_remote_rejects_wrong_identity(monkeypatch, bad_field):
     reply = {"site_id": "edge", "request_id": "test"}
     reply[bad_field] = "wrong"
-    monkeypatch.setattr(pilot, "read_json", lambda request: reply)
+    monkeypatch.setattr(pilot, "read_json", lambda request, timeout: reply)
     with pytest.raises(ValueError, match="Incorrect site"):
         pilot.remote("edge", "classify", b"payload", "test")
 

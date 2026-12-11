@@ -30,8 +30,8 @@ def corpus():
     return answers
 
 
-def read_json(request):
-    with urlopen(request, timeout=15) as response:
+def read_json(request, timeout=15):
+    with urlopen(request, timeout=timeout) as response:
         return json.load(response)
 
 
@@ -71,12 +71,12 @@ def configure_link(site, profile=None):
     return health
 
 
-def remote(site, task, payload, request_id):
+def remote(site, task, payload, request_id, timeout=15):
     response = read_json(Request(
         endpoint(site) + "/" + task, data=payload,
         headers={"X-Request-ID": request_id,
                  "Content-Type": "application/octet-stream" if task == "echo" else "image/jpeg"},
-    ))
+    ), timeout=timeout)
     if response.get("site_id") != site or response.get("request_id") != request_id:
         raise ValueError(f"Incorrect site or request ID: {response}")
     return response
