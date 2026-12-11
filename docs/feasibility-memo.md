@@ -1,6 +1,6 @@
 # Feasibility memo
 
-**5 December 2026 · Ali & Hira (Distributed Systems Exam)**
+**5–11 December 2026 · Ali & Hira (Distributed Systems Exam)**
 
 ## 1. Current lab baseline (verified Dec 2026)
 
@@ -13,20 +13,13 @@ We audited the active **ProSoDiAC** and **MDSLab** repositories so our project b
 | [ProSoDiAC/stack4things-demo-lab](https://github.com/ProSoDiAC/stack4things-demo-lab) (`535aa0b`) | Oct 2026 | Reproducible 20-container Stack4Things/IoTronic stack (~8 GB RAM) with 6 virtual Lightning-Rod boards (`./lab up && ./lab bootstrap`). | Intentionally out of scope for a 16 GB single-laptop benchmark; our exam focuses on the data plane downstream of `nuctl deploy`. |
 | [MDSLab/distributed_project](https://github.com/MDSLab/distributed_project) (`3cf5a6b`) | Nov 2026 | UniME Distributed Systems exam reference running local `Kind` clusters + Liqo for pod offloading and fault experiments. | Precedent for single-laptop multi-tier container emulation (confirming 3-site acceptance with course staff). |
 
-## 2. Architecture (single-laptop emulation, zero special hardware)
+## 2. Calibration history
 
-The entire stack runs reproducibly on a laptop via **Docker (+ WSL2 on Windows)**:
+The lab systems above choose a site at function deployment. This project measures the later decision of where to execute each request. The [group plan](../GROUP_EXAM_PLAN.md) defines the topology, dispatcher and optional deployment bridge. The standalone `S4T_FaaS` bridge was estimated at about 150 MB without Keystone or MariaDB. Acceptance of the three-site laptop emulation remains a question for course staff.
 
-1. **Three resource-isolated tiers on one laptop:**
-   - **Device:** CPU-capped container (`0.20 CPU` via `cpu_period=10000` / `cpu_quota=2000` so short requests cannot bypass Linux's default 100 ms CFS window; `512 MB RAM`, pinned 1 ONNX thread) executing `app/workload.py` locally and hosting the adaptive dispatcher.
-   - **Edge** runs the portable Nuclio processor in Compose with two CPUs and one worker behind Toxiproxy.
-   - **Cloud:** **Nuclio** (`4.0 CPUs`, multiple workers) behind **Toxiproxy** (higher RTT + upload bandwidth cap).
-   - The monitored stack routes invocations and health checks through the same site link. Timings and behavior on other hosts still require separate validation.
-2. **Real ML payload over HTTP:** CPU-only **quantized MobileNetV2 (ONNX Runtime)** baked into worker images; test images stay on the device and are sent as **encoded JPEG/PNG bytes** across at least two payload sizes (plus a small echo RTT baseline and a cheap statistical control) so transfer cost is measured honestly. If local beats remote in a given regime, we report it directly.
-3. **Planned per-request routing, safe fallback & offline autonomy:** EWMA latency + aggregate worker load via a uniform `/health` sidecar, one monotonic-deadline retry that **falls back directly to the local device on remote transport failure/timeout** (so stale cloud health cannot waste both attempts during a total cut), and per-site circuit breakers for uninterrupted local execution while severed plus automatic recovery on reconnect.
-4. **Control-plane vs. data-plane Stack4Things boundary:** Stack4Things (`deviceless-faas` / `S4T_FaaS`) handles control-plane deployment (`nuctl deploy`), whereas our dispatcher handles the data-plane problem downstream across deployed Nuclio endpoints. Full Stack4Things (`stack4things-demo-lab`) stays out of exam scope; if time permits after the minimum passes, we can optionally test deploying one worker via `S4T_FaaS`’s lightweight standalone Flask/Node HMAC `/deploy` bridge (~150 MB RAM, no Keystone/MariaDB stack).
-5. **Deferred runtime comparison.** Once adaptive routing and failover meet the course minimum, compare the same inference workload and resource limits on Nuclio and OpenFaaS CE. Keep separate measurements of deployment, cold and warm invocations.
-6. **Model-based energy sensitivity (optional extension, post-minimum):** Once the exam minimum passes, we can add a sensitivity estimate of device Joules/request derived from local compute time and upload transfer time (`payload_bytes / configured_bandwidth`) using cited board and Wi-Fi power figures.
+On 6 December the proxied edge check echoed 256 bytes with the correct request ID in 23.77 ms. A separate Windows host request verified the SHA-256 of a 647-byte JPEG. These checks exercised transport.
+
+On 8 December, spaced classification calls on Ali’s Ryzen 5 7640HS favored local inference under the original profile. Small/large timings were 5.5/46.0 ms locally and 43.0/400.9 ms at the edge. The shorter CPU quota period limited bursts on short inferences. We also reduced link delay and raised upload bandwidth to model local Wi-Fi. With those changes, a 12-trial check of the cat images gave small/large timings of 21.3/237.9 ms locally and 18.2/122.1 ms at the edge. Large-image p95 was 439.1 ms locally and 147.7 ms at the edge, with zero observed confidence difference. The full-corpus results below use both profiles.
 
 ## 3. Paired pilot on 10 December 2026
 
@@ -51,10 +44,18 @@ For large inputs under calibration, the median paired classification saving was 
 
 Device-side timers exclude disk reads. The remote timer includes request construction, upload, processing, response parsing, identity and result checks. For statistics, the final comparison of the two outputs happens after both timers stop. Worker classification time measures the ONNX call only. The device process peaked at approximately 125 MiB across the recorded profiles. These warm pilot measurements make no claim about deadlines or adaptive policy performance.
 
-A separate run from a clean Git index export reproduced all 480 pair keys, site orders, byte counts, labels, confidences and recorded brightness values. Timings varied. The repeat recorded 52/60 large and 24/60 small classification wins on the calibrated edge, and no edge wins under the original configuration. The table above uses only the first saved trace. The temporary repeat was used as a reproduction check.
+At the Part 01 checkpoint, 80 pinned tests passed. The [reference-output notes](../data/README.md#reproducible-reference-outputs) document the differences from the original PR #3 manifest. A separate run from a clean Git index export reproduced all 480 pair keys, site orders, byte counts, labels, confidences and recorded brightness values. Timings varied. The repeat recorded 52/60 large and 24/60 small classification wins on the calibrated edge, and no edge wins under the original configuration. The table above uses only the first saved trace. The temporary repeat was used as a reproduction check.
+
+### Warm local fallback reserves
+
+The nearest-rank p95 of calibrated warm device classification was 26.97 ms for small images and 341.78 ms for large ones (57th of 60 sorted observations in each class). Adding 25% and rounding up to the next 10 ms gave local reserves of **40 ms** and **430 ms**. Part 04 will measure cold startup separately. The shared **1,000 ms** request deadline and **600 ms** first-remote-attempt ceiling are experimental settings. A remote is saturated when outstanding requests reach worker capacity or CPU reaches 90% of quota. [Frozen routing settings](../config/topology.json)
 
 ## 4. Three-tier check on 10 December 2026
 
 The [monitored Compose overlay](../deploy/tiers.yaml) runs one edge worker and two cloud workers. The cloud has four CPUs with two inference threads per worker. Its added 45 ms downstream delay and 2,560 KB/s upload limit model a more distant site. Each gateway reads cgroup v2 CPU usage and counts forwarded requests, including those waiting for Nuclio.
 
 All 60 encoded inputs matched their frozen predictions on all three sites. In the [load check](../results/tier-check.json), each site completed 48 requests from eight concurrent clients. Peak outstanding requests reached eight at both sites and returned to zero. This demonstrates observable load. It does not evaluate routing or failover.
+
+## 5. Scripted fault checks on 11 December 2026
+
+All 82 pinned tests passed from a clean clone on Ali’s laptop. A scripted client sent one designated request to the edge. Once the worker logged receipt, the host killed it. The device validated the same request ID locally in **425.75 ms** against the original 1,000 ms deadline. A clean-clone repeat took **411.89 ms**. In each run, both health probes failed during a two-link cut, three local predictions passed, and both remotes returned valid predictions after reconnect. Automatic site selection and recovery still require the Part 03 dispatcher. [Recorded run](../results/fault-controls.json) · [Reproduction command](../README.md#reproduce-the-infrastructure-fault-checks)

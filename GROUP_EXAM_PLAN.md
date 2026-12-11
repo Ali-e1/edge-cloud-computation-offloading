@@ -2,90 +2,54 @@
 
 **Research question.** Under which combinations of payload size, worker load, and network conditions does per-request computation offloading across device, edge, and cloud outperform fixed-site execution—while keeping the device operational during edge failures and complete disconnection?
 
-Built to satisfy the [course brief](README.md) as a **single-laptop emulation** (`Docker + Nuclio + Toxiproxy`, no physical hardware required) targeting tag `exam-v1`.
+The course minimum is to run the same task at three sites, place it using measured latency and load, and recover when the edge stops. We emulate device, edge and cloud on one laptop. [Course brief](README.md#assigned-project) · [Which part to work on next](CODEX_EXAM_PLAN.md)
 
 **Team split.** Ali leads infrastructure and runtime, including Docker/Nuclio packaging, Toxiproxy link settings and faults, aggregate load telemetry, and the OpenFaaS CE comparison. Hira leads the workload and dispatcher, including ONNX MobileNetV2 inference, the encoded image dataset, adaptive routing and failover, the offline policy, the experiment runner, and plots. Both run the fault demos, inspect raw traces, and reproduce the full pipeline on their own laptops from a clean checkout.
 
-| Milestone | Codex parts | Deliverable |
-| --- | --- | --- |
-| 1. Workload & pilot | 01 | Shared CPU ONNX MobileNetV2 function, frozen encoded images, echo RTT + cheap control pilot |
-| 2. 3-tier laptop emulation | 02 | Reproducible Docker + Nuclio + Toxiproxy stack (device/edge/cloud) with `/health` load telemetry and parity tests |
-| 3. Adaptive dispatcher | 03 | EWMA latency + load placement, monotonic-deadline safe fallback, circuit breaker + offline autonomy |
-| 4. Core experiments & plots | 04 | Automated runner for all 4 experiments (`normal`, `overload`, `edge-failure`, `offline-recovery`), summary CSVs, and figures |
-| 5. Runtime comparison | 05 | After the exam minimum, smoke-test OpenFaaS and run a single-host Nuclio vs. OpenFaaS CE (`Kind` + local registry) benchmark on identical ONNX image & resource caps |
-| 6. Paper, demo & `exam-v1` | 06–07 | Architecture doc, optional post-minimum energy sensitivity estimate, clean checkout check on both laptops, 4–6 page paper, and 7–8 min live demo |
-
 ## 1. Shared workload & crossover pilot
 
-Implement one shared Python module (`app/workload.py`) running **CPU-only quantized MobileNetV2 via `onnxruntime`** with fixed model input dimensions, pinned `intra_op_num_threads` per tier, and deterministic preprocessing. Bake the model and dependencies into the worker images; keep ~30 licensed, non-personal test images on the device and transmit **actual encoded bytes** (covering at least two payload sizes) over HTTP.
-
-In the initial pilot, record: (a) a small echo round trip, (b) a cheap statistical control, and (c) MobileNetV2 under constrained device vs. edge CPU/RTT/bandwidth limits, timed end-to-end through validated prediction receipt. Report honestly where edge wins and where local wins.
+Use one CPU-only quantized MobileNetV2 model with fixed input dimensions, deterministic preprocessing and pinned ONNX Runtime thread counts. Keep about 30 licensed, non-personal source images on the device, each encoded in two sizes. Send real image bytes and time calls through validation of the response. Compare local and edge inference alongside a small echo and a full-resolution image-statistics control. Review the image contents against the course data rule before submission. [Dataset and references](data/README.md) · [Pilot method and results](docs/feasibility-memo.md#3-paired-pilot-on-10-december-2026)
 
 ## 2. Reproducible 3-tier laptop emulation
 
-Run the three-tier setup with Docker Compose, Nuclio's portable processor and Toxiproxy.
+Docker Compose runs a constrained device (0.20 CPU, 512 MiB, one inference thread), a two-CPU Nuclio edge with one worker, and a four-CPU Nuclio cloud with two workers. Each remote has its own Toxiproxy link. Both inference and health checks pass through that link and the site's gateway. [Topology](config/topology.json) · [Three-tier check](README.md#check-all-three-tiers)
 
-- **Device tier:** Resource-capped container (`0.20 CPU` via `cpu_period=10000` / `cpu_quota=2000` to prevent 100 ms CFS burst bypass on short inferences, `512 MB RAM`, pinned 1 ONNX thread) executing `app/workload.py` locally and hosting the dispatcher.
-- **Edge tier:** Nuclio portable processor with one worker (`2.0 CPUs`, pre-baked `python:3.11-slim` + `onnxruntime` base image) behind **Toxiproxy** (configured baseline RTT + upload bandwidth limit).
-- **Cloud tier:** Nuclio function container (`4.0 CPUs`, multiple workers) behind **Toxiproxy** (higher RTT + upload bandwidth limit).
-- **Health and load.** The monitored Compose overlay puts a gateway in each Nuclio container. Requests and health probes use the same site link. A gateway counts requests outstanding across all workers, reports configured worker capacity and samples cgroup CPU usage.
-
-Every invocation carries a `request_id` and encoded image bytes; every reply returns `request_id`, `site_id`, `workload_version`, predicted label/confidence, and worker execution time. Verify identical predictions across all three tiers before running experiments.
+Every classification carries encoded bytes and a request ID. Validate the returned site, ID, workload version, label, confidence and payload size. Keep worker execution time separate from device-measured end-to-end time. On `/health`, `active_requests` counts work forwarded to Nuclio, including queued work. It excludes upload and downstream response delay. `capacity` is the worker count. `cpu_pct` samples the container every 250 ms relative to its CPU quota.
 
 ## 3. Adaptive dispatcher, safe failover & offline autonomy
 
-Measure all client-side timings with `time.monotonic()`.
+Implement `app/dispatcher.py` on the device. Read the common deadline, remote timeout, reserves by image size and saturation thresholds from [topology.json](config/topology.json).
 
-- **Latency + load placement:** Maintain EWMA latency keyed by `(site_id, payload_class)` (`small` vs. `large`) and short-TTL cached `/health` observations. Exclude unhealthy, stale, or saturated remote sites (`active / capacity` or CPU above threshold) and select the lowest predicted end-to-end latency, defaulting to `device`. Log decision time, load, EWMA latency, and selection reason per request.
-- **Deadline-bounded safe failover:** Start one absolute deadline per request covering decision, attempts, and validation, always reserving measured local execution time for fallback. If `remaining <= local_fallback_budget`, execute locally immediately; otherwise cap the first remote attempt at `min(remote_timeout, remaining - local_fallback_budget)`.
-  - On **remote transport failure or timeout**, fall back directly to **`device`** (guaranteed reachable, avoiding wasting the retry on a dead cloud link when cached health is stale during a total cut).
-  - On **edge-local rejection** (e.g., HTTP 503 overload while connectivity is intact), retry once on `cloud` if reachable within budget, else `device`.
-  - Reuse the same `request_id`, allow at most two attempts total, accept one validated result, and log late/duplicate replies.
-- **Autonomous offline operation (connection severed):** Track per-site failures with a **circuit breaker** (open → bounded backoff → half-open recovery probe over the Toxiproxy path). When **both** edge and cloud become unreachable, the device immediately serves requests locally without burning deadline budget on dead probes, and automatically resumes offloading once a recovery probe succeeds.
+- Track end-to-end latency with a monotonic-clock EWMA for each `(site_id, payload_class)`. Cache proxied health with a short TTL. Exclude remotes with missing, stale or unhealthy readings, or whose active/capacity ratio or CPU reaches its threshold. Select the eligible site with the lowest predicted latency, defaulting to the device. Log the decision time, load, latency estimate and reason.
+- Start one absolute deadline at request issue using `time.monotonic()`. If the remaining time is at or below the local reserve, start locally. Otherwise cap the first remote attempt at `min(remote_timeout, remaining - local_fallback_budget)`. The deadline covers the decision, attempts and result validation.
+- After remote transport failure or timeout, go directly to the device, even with cached healthy cloud data. After an edge-local overload rejection (HTTP 503), retry once on a reachable cloud if time permits, otherwise use the device. Reuse the ID, allow at most two attempts, accept one validated result and log late or duplicate replies.
+- Use one circuit breaker per remote with bounded backoff and half-open probes through the proxy. During a total cut, serve locally without stalling on dead probes. Resume offloading automatically after a successful recovery probe.
+
+Use controlled clocks to test both payload classes, saturation, the reserve boundary, both failure paths, late replies, the first affected request, sustained offline service and reconnect.
 
 ## 4. Core experiments
 
-Replay the same frozen image sequence across **always-device**, **always-edge**, **always-cloud**, and **adaptive** with identical deadlines and seed across four scenarios:
+Replay the same frozen sequence and seed under **always-device**, **always-edge**, **always-cloud** and **adaptive**. Use the same request deadline for every policy. Run the existing [scripted faults](README.md#reproduce-the-infrastructure-fault-checks) through the dispatcher for the automatic recovery experiments.
 
-| Experiment | How it runs on a laptop | What it proves |
+| Scenario | What to measure | Planned output under `results/` |
 | --- | --- | --- |
-| **1. Normal load & cold/warm** | All 4 policies under baseline RTT + upload bandwidth; separately time fresh restart (cold start + model load) vs. warm calls and small vs. large payloads. | Where edge beats device/cloud and where local wins (tiny control, cold start, or high upload cost). |
-| **2. Edge saturation** | Drive real concurrent requests against the edge worker while replaying all 4 policies. | Adaptive routing detects rising edge load/latency and shifts work away, beating `always-edge`. |
-| **3. Edge failure (crash & silent drop)** | (a) Edge logs receipt of a target `request_id` (with a fault-test-only hold or Toxiproxy reply delay so the crash window is deterministic) before external `docker kill` terminates the container; (b) Toxiproxy `timeout` toxic withholds edge replies past the attempt cap. | Single-ID on-time recovery (`in-flight-failure.json`) on hard crash, plus exact timeout and fallback budget behavior under silent blackhole drops. |
-| **4. Connection severed & restored** | Toxiproxy disables **both** edge and cloud links mid-stream for a sustained offline window, then re-enables both. | Separately reports: (i) first request caught by the cut, (ii) steady-state local completions while severed, and (iii) recovery time to resume offloading after reconnect. |
+| Normal | Compare fresh start and model load with warm end-to-end calls at both payload sizes. Warm the device model before the warm trials. | `normal.jsonl` |
+| Edge saturation | Drive real concurrent edge work. Measure whether adaptive placement shifts work away and how it compares with always-edge. | `edge-overload.jsonl` |
+| Edge crash and silent drop | Log receipt of the designated request and hold it while the host kills the edge. Verify on-time, same-ID local completion. Separately withhold replies with a Toxiproxy timeout and check the attempt cap and fallback reserve. | `in-flight-failure.json`, `no-reply.jsonl` |
+| Disconnection and reconnect | Cut both links mid-stream, sustain local execution, then restore both. Record the first affected request, steady-state local completions and time to resume offloading. | `offline-recovery.jsonl` |
 
-**Metrics reported:**
-- **Correct completion rate:** Validated unique `request_id`s / total issued.
-- **On-time completion rate:** Validated before deadline / total issued (failures and timeouts remain in the denominator).
-- **Median & p95 end-to-end latency:** Device start to validated output across completed requests (record laptop specs).
-- **Routing & recovery:** Site split, retries, decision overhead, first-cut request outcome, offline steady-state local rate, and time to resume offloading after reconnect.
+For each policy, verify `on_time + late_correct + failed == total_issued`. Divide both unique correct completions and on-time completions by all issued requests. Report median and p95 latency to validated receipt across completed requests, site split, retries and decision overhead. Record laptop specs. Generate `results/summary.csv` and PNG charts for latency distribution, on-time rate and the offline timeline using `experiments/run_experiments.py` and `experiments/summarize.py`.
 
 ## 5. Focused runtime comparison (Nuclio vs. OpenFaaS CE)
 
-Start this comparison after measured latency/load placement and edge-stop recovery are working.
+After measured placement and edge-stop recovery work, stop Nuclio and smoke-test one OpenFaaS CE invocation on Kind with a local registry for its `Always` image pull policy. Compare Nuclio (`--platform local`) and OpenFaaS CE one at a time on the same laptop. Share the ONNX model, preprocessing, dependencies and CPU/RAM limits through thin handlers. Check predictions against [the reference outputs](data/known_answers.json).
 
-Run a compact single-host comparison between **Nuclio (`--platform local`)** and **OpenFaaS CE on `Kind` with a local Docker registry** (required because OpenFaaS CE uses `imagePullPolicy: Always`). Share the exact same ONNX model, preprocessing, dependencies, and container CPU/RAM limits, differing only in a thin handler per runtime. Measure four numbers on the same laptop: **idle/active RAM**, **deploy-to-ready time**, **cold start**, and **warm median/p95 latency**—positioned specifically for our constrained offloading workload (acknowledging existing general Nuclio vs. OpenFaaS image-processing benchmarks).
+Use `app/openfaas_handler.py` and `experiments/runtime_bench.py` to measure idle/active RAM, deploy-to-ready time, cold start and warm median/p95 latency. Record commands and workload-specific conclusions in `docs/runtime-comparison.md` and measurements in `results/runtime-comparison.csv`.
 
 ## 6. Post-minimum extensions, paper & `exam-v1`
 
-- **Optional extensions (only after Milestones 1–4 pass):**
-  - *Device energy sensitivity estimate:* Compute model-based Joules/request from measured local CPU time and upload transfer time (`payload_bytes / configured_bandwidth`) with cited board and Wi-Fi power constants.
-  - *Lightweight `S4T_FaaS` deploy bridge (optional):* Deploy one Nuclio worker via `fabiooraziomirto/S4T_FaaS`’s standalone Flask/Node HMAC `/deploy` path (~150 MB RAM, no Keystone/MariaDB stack) to show direct drop-in compatibility. Full 20-container Stack4Things (`stack4things-demo-lab`) stays out of exam scope.
-- **Repository (`exam-v1`):** Clean `README.md` with one-command setup, single-request demo, fault/offline demo, and table/plot regeneration. Reproducibility check: both Ali and Hira regenerate **identical** `summary.csv` tables from the same raw JSONL traces, and verify identical predictions, accounting invariants, and fault/offline behaviors on fresh live runs on each laptop (reporting cross-laptop latency variance).
-- **Research paper (4–6 pages):** Abstract, Introduction, Related Work (positioning against *Toward Deviceless Paradigm*, `S4T_FaaS`, `MDSLab/distributed_project`, and prior Nuclio/OpenFaaS comparisons), Method, Experiments & Results (including negative cases), Limitations & Ethical Considerations, References, licences, teammate contributions, and a concise AI disclosure (Codex and AGY, naming what each assisted with).
-- **10-minute oral demo (7–8 min live core + buffer):** 1.5 min architecture & parity → 1.5 min normal + saturated offloading → 2.5 min live `docker kill` failover + full disconnect/reconnect local autonomy → 1.5 min table/plot regeneration & Nuclio vs. OpenFaaS takeaways → Q&A.
-
-### Target layout at `exam-v1`
-
-```text
-README.md              Setup, emulation specs, and one-command demo & plot reproduction
-docker-compose.yml     Single-laptop 3-tier stack (device, Nuclio/edge, Nuclio/cloud, Toxiproxy, telemetry)
-app/                   workload.py, nuclio_handler.py, openfaas_handler.py, dispatcher.py, energy.py
-deploy/                Pre-baked ONNX base Dockerfile, Nuclio function.yaml, OpenFaaS Kind+registry config
-config/                topology.json (endpoints, RTTs, upload bandwidths, ONNX threads, load thresholds, deadlines)
-data/                  ~30 frozen non-personal images (two payload tiers), known_answers.json, licences
-tests/                 test_workload.py, test_parity.py, test_dispatcher.py
-experiments/           run_experiments.py, faults.py, runtime_bench.py, summarize.py (CSV + plots)
-results/               Raw JSONL traces, in-flight-failure.json, offline-recovery.jsonl, summary CSVs, PNG figures
-docs/                  feasibility-memo.md, architecture.md, runtime-comparison.md, exam-paper/
-```
+- **Architecture.** Document request flow, fault topology and circuit-breaker states in `docs/architecture.md`. Show where the dispatcher chooses a site per request after the lab control plane deploys a function. [Lab sources](docs/feasibility-memo.md#1-current-lab-baseline-verified-dec-2026)
+- **Optional work after the minimum.** Part 06 can add a model-based device energy estimate in `app/energy.py` using local CPU time, upload time (`payload_bytes / configured_bandwidth`) and cited board/Wi-Fi power constants. Test formulas and sensitivity bounds. The optional deployment bridge uses the standalone `S4T_FaaS` Flask/Node HMAC `/deploy` path to deploy one Nuclio worker without the full Stack4Things stack.
+- **Release.** Provide one-command setup, a single-request demo, fault/offline demo, table/plot regeneration and tested laptop specs. Both teammates regenerate identical `summary.csv` files from the same raw traces on clean checkouts. On fresh live runs, verify predictions, accounting and fault behavior, and record cross-laptop latency variation. Tag `exam-v1`.
+- **Paper.** Write the 4–6 page paper in `docs/exam-paper/`. Cover the abstract, introduction, related work, method, results including negative cases, limitations, ethics and references. Position the work against *Toward Deviceless Paradigm*, `S4T_FaaS`, `MDSLab/distributed_project` and prior runtime comparisons. Credit licences, teammate contributions and the specific uses of Codex and AGY.
+- **Demo.** In the ten-minute slot, budget 1.5 minutes for architecture and parity, 1.5 for normal and saturated routing, 2.5 for crash and disconnect/reconnect, and 1.5 for regenerated tables, plots and runtime findings. Leave the balance for transitions and questions.
