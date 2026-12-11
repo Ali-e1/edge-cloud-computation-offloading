@@ -4,14 +4,16 @@ import hashlib
 import json
 import os
 import sys
+from time import sleep
 
 if "/opt/app" not in sys.path:
     sys.path.insert(0, "/opt/app")
 
-from app.workload import WORKLOAD_VERSION, classify_image
+from app.workload import WORKLOAD_VERSION, analyze_image_stats, classify_image
 
 SITE_ID = os.environ.get("SITE_ID", "edge")
 INTRA_OP_NUM_THREADS = int(os.environ.get("INTRA_OP_NUM_THREADS", "2"))
+FAULT_HOLD_ID = os.environ.get("FAULT_HOLD_REQUEST_ID")
 
 
 def handler(context, event):
@@ -33,7 +35,7 @@ def handler(context, event):
             intra_op_num_threads=INTRA_OP_NUM_THREADS,
         )
 
-    if event.path not in ("/echo", "/classify"):
+    if event.path not in ("/echo", "/classify", "/stats"):
         return reply(404, error="Unknown endpoint")
     if event.method != "POST":
         return reply(405, headers={"Allow": "POST"}, error=f"Use POST for {event.path}")
@@ -41,6 +43,12 @@ def handler(context, event):
     request_id = event.get_header("X-Request-ID")
     if not request_id or not request_id.strip():
         return reply(400, error="Supply an X-Request-ID header")
+
+    if SITE_ID == "edge" and event.path == "/classify" and request_id == FAULT_HOLD_ID:
+        # Armed only by the fault overlay. The host kills this worker after receipt.
+        context.logger.info(f"fault-accepted {request_id}")
+        sleep(8)
+        return reply(503, request_id=request_id, error="Fault controller missed the hold window")
 
     if event.path == "/echo":
         return reply(
@@ -51,6 +59,8 @@ def handler(context, event):
         )
 
     try:
+        if event.path == "/stats":
+            return reply(200, request_id=request_id, **analyze_image_stats(event.body))
         result = classify_image(
             event.body,
             intra_op_num_threads=INTRA_OP_NUM_THREADS,

@@ -1,33 +1,58 @@
 # Edge/cloud computation offloading
 
-Can a constrained device offload compute-heavy ML inference to edge or cloud when it pays off, recover within deadline when the edge fails, and keep operating locally when connectivity is completely severed? For the Distributed Systems exam, Ali and Hira build a **single-laptop reproducible** 3-tier serverless offloading system (`Docker + Nuclio + Toxiproxy`), evaluate latency/load-aware routing, failover, and offline autonomy, and compare Nuclio against OpenFaaS CE (`exam-v1`).
+This Distributed Systems project measures when a constrained device should run image recognition locally or send it to an edge or cloud worker. Docker, Nuclio and Toxiproxy emulate the three sites on one laptop.
 
-| Document | Contents |
-| --- | --- |
-| [Feasibility memo](docs/feasibility-memo.md) | 2025–2026 ProSoDiAC/MDSLab repo audit, single-laptop emulation design, and Stack4Things scope boundary |
-| [Group exam plan](GROUP_EXAM_PLAN.md) | Milestones, 3-tier emulation topology, 4 experiments, Nuclio vs. OpenFaaS CE benchmark, and submission deliverables |
-| [Codex exam plan](CODEX_EXAM_PLAN.md) | 7 bounded build sessions with verification checks and checkpoint log |
+[Team scope and ownership](GROUP_EXAM_PLAN.md) · [Current checkpoint](CODEX_EXAM_PLAN.md) · [Measurements and interpretation](docs/feasibility-memo.md)
 
-## Run the local edge pilot
+## Check all three tiers
 
-Start Docker with Linux containers and run these commands from the repository root. Compose builds a shared Python 3.11 + ONNX Runtime base image (`workload-base`), starts a constrained `device` container (`0.20 CPU` via `cpu_period=10000` / `cpu_quota=2000`, `512 MB RAM`, 1 ONNX thread), a two-CPU Nuclio `edge` worker (2 ONNX threads), Toxiproxy (`link`), and a one-shot `pilot-check`. [Nuclio portable execution](https://docs.nuclio.io/en/stable/reference/runtimes/python/python-reference.html#portable-execution)
+Run from the repository root with Docker Compose and Linux containers using cgroup v2. If the two-tier pilot is running, stop it with `docker compose down` first.
+
+```sh
+docker compose -f docker-compose.yml -f deploy/tiers.yaml up --build -d --wait device edge cloud link
+docker compose -f docker-compose.yml -f deploy/tiers.yaml build pilot-check
+docker compose -f docker-compose.yml -f deploy/tiers.yaml run --rm -T pilot-check
+```
+
+A passing check validates the frozen predictions for all 60 encodings on each tier. It sends eight concurrent clients to each remote and verifies that outstanding requests reach worker capacity and return to idle. Both inference and health checks traverse the same site link. Inspect `/health` on localhost ports 18080 (edge) and 18081 (cloud), then stop the stack with the same Compose files.
+
+```sh
+docker compose -f docker-compose.yml -f deploy/tiers.yaml down
+```
+
+## Reproduce the infrastructure fault checks
+
+With Python 3.11+ on the host, run the scripted demo in its own disposable Compose project.
+
+```sh
+python experiments/faults.py --output results/my-fault-controls.json
+```
+
+The host kills the edge after its worker logs receipt of the target request. The device must validate that same request ID locally before its original deadline. The demo then restarts the edge, cuts both remote links, checks that their health probes fail, completes three local predictions, and validates both remotes after reconnect. It removes its test stack on exit. [Recorded run](results/fault-controls.json)
+
+### Settings for the dispatcher
+
+The frozen deadline, fallback reserves and load thresholds live in [topology.json](config/topology.json). See the [placement and retry rules](GROUP_EXAM_PLAN.md#3-adaptive-dispatcher-safe-failover--offline-autonomy) and [how the reserves were chosen](docs/feasibility-memo.md#warm-local-fallback-reserves).
+
+## Run the pinned tests
+
+```sh
+docker build -f deploy/Dockerfile.base --target tests -t edge-offload-tests .
+docker run --rm --network none edge-offload-tests
+```
+
+## Reproduce the earlier two-tier pilot
+
+### Run the local edge pilot
+
+Stop the three-tier stack first. The base Compose file runs the constrained device and a single edge worker with a direct Toxiproxy-to-Nuclio link. [Nuclio portable execution](https://docs.nuclio.io/en/stable/reference/runtimes/python/python-reference.html#portable-execution)
 
 ```sh
 docker compose up --build -d
 docker compose logs -f pilot-check
 ```
 
-A passing check prints a JSON record with `site_id=edge`, the original request ID, a verified 256-byte echo SHA-256 and round-trip time, plus validated `/classify` predictions (`imagenet:285`) and timings for `data/small/cat.jpg` and `data/large/cat.jpg`. The checker then exits with code 0 while `device`, `edge`, and `link` keep running.
-
-The host endpoint is bound to `127.0.0.1:18080`. All requests below pass through Toxiproxy, calibrated to a realistic local Wi-Fi edge link (`5 ms` downstream delay, `5,120 KB/s` ≈ 40 Mbps upstream cap).
-
-| Request | Response |
-| --- | --- |
-| `GET /health` | Worker readiness, `site_id`, `workload_version`, and ONNX thread count |
-| `POST /echo` with raw bytes and `X-Request-ID` | `site_id`, `request_id`, payload size, and SHA-256 of the received bytes |
-| `POST /classify` with JPEG/PNG bytes and `X-Request-ID` | `site_id`, `request_id`, `workload_version`, `label`, `confidence`, `latency_ms`, `payload_bytes` |
-
-For example, these PowerShell commands verify both `/echo` and `/classify` from the host:
+The one-shot check exits with code 0 after validating a 256-byte echo, 60 predictions and the image-statistics control. After a proxy restart, run `docker compose run --rm pilot-check` to reapply the link settings and repeat the check. The host can also verify the echo hash and inspect a single prediction through the proxy.
 
 ```powershell
 curl.exe --fail-with-body -H "Content-Type: image/jpeg" -H "X-Request-ID: small-echo-1" --data-binary "@data/small/cat.jpg" http://127.0.0.1:18080/echo
@@ -35,7 +60,17 @@ Get-FileHash -Algorithm SHA256 data/small/cat.jpg
 curl.exe --fail-with-body -H "Content-Type: image/jpeg" -H "X-Request-ID: small-cls-1" --data-binary "@data/small/cat.jpg" http://127.0.0.1:18080/classify
 ```
 
-Run `docker compose run --rm pilot-check` to reapply the link toxics and repeat the check after a proxy restart. Run `docker compose down` to stop the pilot.
+`GET /health` reports site, readiness, workload version and thread count. Each POST takes encoded bytes and an `X-Request-ID`, and returns the site and request IDs. Use `/echo` for a byte count and hash, `/classify` for label, confidence, version, latency and payload size, or `/stats` for full-resolution image statistics. Stop the pilot with `docker compose down`.
+
+### Reproduce the paired pilot
+
+Use Python 3.11+ and start with the three-tier stack stopped. The first command checks and summarizes the committed trace without Docker. The second runs both CPU/link profiles and saves fresh measurements to a separate file. Running `python deploy/run_pilot.py` without `--output` replaces the committed trace after both profiles pass. [Method and timings](docs/feasibility-memo.md#3-paired-pilot-on-10-december-2026)
+
+```sh
+python deploy/run_pilot.py --summary-only
+python deploy/run_pilot.py --output results/my-pilot.jsonl
+docker compose down
+```
 
 ## Proposed Projects 2026
 

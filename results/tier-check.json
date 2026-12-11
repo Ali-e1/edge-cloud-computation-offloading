@@ -1,0 +1,21 @@
+{
+  "parity_per_site": 60,
+  "load": {
+    "edge": {
+      "capacity": 1,
+      "peak_active": 8,
+      "peak_cpu_pct": 71.58,
+      "completed": 48,
+      "rejected_503": 0,
+      "samples": 237
+    },
+    "cloud": {
+      "capacity": 2,
+      "peak_active": 8,
+      "peak_cpu_pct": 61.66,
+      "completed": 48,
+      "rejected_503": 0,
+      "samples": 34
+    }
+  }
+}
