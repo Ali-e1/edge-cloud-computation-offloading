@@ -61,17 +61,8 @@ def handler(context, event):
     try:
         if event.path == "/stats":
             return reply(200, request_id=request_id, **analyze_image_stats(event.body))
-        result = classify_image(
-            event.body,
-            intra_op_num_threads=INTRA_OP_NUM_THREADS,
-            workload_version=WORKLOAD_VERSION,
-        )
+        result = classify_image(event.body, intra_op_num_threads=INTRA_OP_NUM_THREADS)
     except (TypeError, ValueError) as exc:
         return reply(400, request_id=request_id, error=str(exc))
 
-    return reply(
-        200,
-        request_id=request_id,
-        workload_version=WORKLOAD_VERSION,
-        **result,
-    )
+    return reply(200, request_id=request_id, workload_version=WORKLOAD_VERSION, **result)

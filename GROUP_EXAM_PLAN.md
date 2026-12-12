@@ -1,14 +1,14 @@
 # Group exam plan
 
-**Research question.** Under which combinations of payload size, worker load, and network conditions does per-request computation offloading across device, edge, and cloud outperform fixed-site execution—while keeping the device operational during edge failures and complete disconnection?
+When does choosing a site for each request beat using a fixed site? We vary image size, worker load and network conditions, then test whether the device keeps working when the edge fails or both links go down.
 
-The course minimum is to run the same task at three sites, place it using measured latency and load, and recover when the edge stops. We emulate device, edge and cloud on one laptop. [Course brief](README.md#assigned-project) · [Which part to work on next](CODEX_EXAM_PLAN.md)
+[Course brief](README.md#assigned-project) · [Progress and next steps](CODEX_EXAM_PLAN.md)
 
 **Team split.** Ali leads infrastructure and runtime, including Docker/Nuclio packaging, Toxiproxy link settings and faults, aggregate load telemetry, and the OpenFaaS CE comparison. Hira leads the workload and dispatcher, including ONNX MobileNetV2 inference, the encoded image dataset, adaptive routing and failover, the offline policy, the experiment runner, and plots. Both run the fault demos, inspect raw traces, and reproduce the full pipeline on their own laptops from a clean checkout.
 
 ## 1. Shared workload & crossover pilot
 
-Use one CPU-only quantized MobileNetV2 model with fixed input dimensions, deterministic preprocessing and pinned ONNX Runtime thread counts. Keep about 30 licensed, non-personal source images on the device, each encoded in two sizes. Send real image bytes and time calls through validation of the response. Compare local and edge inference alongside a small echo and a full-resolution image-statistics control. Review the image contents against the course data rule before submission. [Dataset and references](data/README.md) · [Pilot method and results](docs/feasibility-memo.md#3-paired-pilot-on-10-december-2026)
+The [pilot](docs/feasibility-memo.md#3-paired-pilot-on-10-december-2026) compares device and edge inference on two JPEG sizes for each of [30 images](data/README.md). Both sites use the same quantized MobileNetV2 model and preprocessing. Review the images before submission. The course prohibits collecting or processing real personal data.
 
 ## 2. Reproducible 3-tier laptop emulation
 
@@ -42,14 +42,12 @@ For each policy, verify `on_time + late_correct + failed == total_issued`. Divid
 
 ## 5. Focused runtime comparison (Nuclio vs. OpenFaaS CE)
 
-After measured placement and edge-stop recovery work, stop Nuclio and smoke-test one OpenFaaS CE invocation on Kind with a local registry for its `Always` image pull policy. Compare Nuclio (`--platform local`) and OpenFaaS CE one at a time on the same laptop. Share the ONNX model, preprocessing, dependencies and CPU/RAM limits through thin handlers. Check predictions against [the reference outputs](data/known_answers.json).
-
-Use `app/openfaas_handler.py` and `experiments/runtime_bench.py` to measure idle/active RAM, deploy-to-ready time, cold start and warm median/p95 latency. Record commands and workload-specific conclusions in `docs/runtime-comparison.md` and measurements in `results/runtime-comparison.csv`.
+After testing routing and edge recovery, run Nuclio (`--platform local`) and OpenFaaS CE (Kind) separately on the same laptop. Match the model, preprocessing, dependencies and CPU/RAM limits. Verify [predictions](data/known_answers.json), then measure idle and active RAM, time from deployment to readiness, cold start and warm median/p95 latency.
 
 ## 6. Post-minimum extensions, paper & `exam-v1`
 
-- **Architecture.** Document request flow, fault topology and circuit-breaker states in `docs/architecture.md`. Show where the dispatcher chooses a site per request after the lab control plane deploys a function. [Lab sources](docs/feasibility-memo.md#1-current-lab-baseline-verified-dec-2026)
-- **Optional work after the minimum.** Part 06 can add a model-based device energy estimate in `app/energy.py` using local CPU time, upload time (`payload_bytes / configured_bandwidth`) and cited board/Wi-Fi power constants. Test formulas and sensitivity bounds. The optional deployment bridge uses the standalone `S4T_FaaS` Flask/Node HMAC `/deploy` path to deploy one Nuclio worker without the full Stack4Things stack.
+- **Architecture.** Explain how requests flow, how the circuit breakers respond to faults and how per-request routing differs from [function deployment](docs/feasibility-memo.md#1-current-lab-baseline-verified-dec-2026).
+- **Optional extensions.** Estimate device energy use or deploy a Nuclio worker through `S4T_FaaS`.
 - **Release.** Provide one-command setup, a single-request demo, fault/offline demo, table/plot regeneration and tested laptop specs. Both teammates regenerate identical `summary.csv` files from the same raw traces on clean checkouts. On fresh live runs, verify predictions, accounting and fault behavior, and record cross-laptop latency variation. Tag `exam-v1`.
 - **Paper.** Write the 4–6 page paper in `docs/exam-paper/`. Cover the abstract, introduction, related work, method, results including negative cases, limitations, ethics and references. Position the work against *Toward Deviceless Paradigm*, `S4T_FaaS`, `MDSLab/distributed_project` and prior runtime comparisons. Credit licences, teammate contributions and the specific uses of Codex and AGY.
-- **Demo.** In the ten-minute slot, budget 1.5 minutes for architecture and parity, 1.5 for normal and saturated routing, 2.5 for crash and disconnect/reconnect, and 1.5 for regenerated tables, plots and runtime findings. Leave the balance for transitions and questions.
+- **Demo.** In ten minutes, show prediction parity, routing under load, edge failure and offline recovery, then regenerate the plots from saved traces.

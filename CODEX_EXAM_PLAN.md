@@ -1,9 +1,5 @@
 # Implementation checkpoints
 
-Resume the active part or start the first ready row below. Use the [group exam plan](GROUP_EXAM_PLAN.md) for scope and acceptance criteria. Reuse working code, run its check, record the result, evidence and next action here, then stop after one part. Mark a part verified only after its checks run.
-
-## Checkpoint log
-
 | Part | Owner | State | Verification | Evidence | Next action |
 | --- | --- | --- | --- | --- | --- |
 | 01 · Workload and pilot | Hira (workload), Ali (pilot) | Verified | `python -m pytest -q tests/test_workload.py`, [edge smoke check](README.md#run-the-local-edge-pilot) and [paired pilot](README.md#reproduce-the-paired-pilot) | [480 validated pairs](results/pilot.jsonl) · [reproduction notes](docs/feasibility-memo.md#3-paired-pilot-on-10-december-2026) | Revisit native Mac predictions and [course data suitability](data/README.md) before submission. |
