@@ -1,0 +1,90 @@
+{
+  "client": "scripted infrastructure probe",
+  "tiers": {
+    "parity_per_site": 60,
+    "load": {
+      "edge": {
+        "capacity": 1,
+        "peak_active": 7,
+        "peak_cpu_pct": 71.58,
+        "completed": 48,
+        "rejected_503": 0,
+        "samples": 246
+      },
+      "cloud": {
+        "capacity": 2,
+        "peak_active": 7,
+        "peak_cpu_pct": 63.48,
+        "completed": 48,
+        "rejected_503": 0,
+        "samples": 34
+      }
+    }
+  },
+  "edge_crash": {
+    "observed_worker_log": "fault-accepted e66dae41-5ef9-4d10-9bab-76e77b6fea5e",
+    "edge_exit_code": 137,
+    "image": "large/cat.jpg",
+    "request_id": "e66dae41-5ef9-4d10-9bab-76e77b6fea5e",
+    "deadline_ms": 1000,
+    "remote_attempt_cap_ms": 570.0,
+    "edge_error": "RemoteDisconnected",
+    "edge_failure_ms": 158.86,
+    "local_fallback": {
+      "site": "device",
+      "request_id": "e66dae41-5ef9-4d10-9bab-76e77b6fea5e",
+      "label": "imagenet:285",
+      "confidence": 0.48770224630349235,
+      "validated_ms": 266.88
+    },
+    "end_to_end_ms": 425.75
+  },
+  "link_cut": {
+    "disabled_health_errors": {
+      "edge": "ConnectionRefusedError",
+      "cloud": "ConnectionRefusedError"
+    },
+    "offline_local": [
+      {
+        "image": "small/cat.jpg",
+        "site": "device",
+        "request_id": "ff26fac2-3864-4808-af7b-878a2cb57922",
+        "label": "imagenet:285",
+        "confidence": 0.4528888154706359,
+        "validated_ms": 170.93
+      },
+      {
+        "image": "large/cat.jpg",
+        "site": "device",
+        "request_id": "788193de-2785-44ec-886d-88d028da87e2",
+        "label": "imagenet:285",
+        "confidence": 0.48770224630349235,
+        "validated_ms": 318.08
+      },
+      {
+        "image": "small/apple.jpg",
+        "site": "device",
+        "request_id": "0aeb1eea-544e-4a93-b1a8-db70819cc6b6",
+        "label": "imagenet:948",
+        "confidence": 0.36099277122175766,
+        "validated_ms": 20.22
+      }
+    ],
+    "restored_calls": {
+      "edge": {
+        "site": "edge",
+        "request_id": "64dd8e2b-2b06-4c1e-bbf3-e716ea3d1f28",
+        "label": "imagenet:285",
+        "confidence": 0.48770224630349235,
+        "validated_ms": 158.96
+      },
+      "cloud": {
+        "site": "cloud",
+        "request_id": "1f0ccdd3-9701-4521-be29-3f856674efc6",
+        "label": "imagenet:285",
+        "confidence": 0.48770224630349235,
+        "validated_ms": 244.26
+      }
+    }
+  }
+}

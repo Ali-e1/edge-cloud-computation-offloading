@@ -1,0 +1,7 @@
+# Disposable fault stack. Only its edge worker holds the one named request.
+services:
+  edge:
+    environment:
+      FAULT_HOLD_REQUEST_ID: ${FAULT_HOLD_REQUEST_ID:?Set by experiments/faults.py}
+  link:
+    ports: !reset []
