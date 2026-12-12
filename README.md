@@ -72,7 +72,12 @@ docker compose down
 
 ## Assigned project
 
-University of Messina · Distributed Systems, 2026 · Ali and Hira
+University of Messina · Distributed Systems, 2026
+
+| Student | Student ID |
+| --- | --- |
+| Ali Esmaeili | 588959 |
+| XXX Hira | 586879 |
 
 A device with little power (a board, a phone, a UGV) must run a heavy task such as image recognition. It can run it locally, send it to an edge node or to the cloud: each choice has a different latency, energy cost, and dependence on the network. The group builds a system that decides where to run each task, using the functions as small services deployed at the edge and in the cloud (serverless style), and falls back to another location when one fails or is overloaded.
 
@@ -81,4 +86,4 @@ A device with little power (a board, a phone, a UGV) must run a heavy task such 
 
 ---
 
-**AI assistance note:** Codex and Antigravity (AGY) were used for planning, architecture review, and development assistance.
+**AI use** · Codex and Antigravity helped with planning, design review, coding and documentation.
