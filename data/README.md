@@ -6,9 +6,13 @@ This directory contains a shared CPU inference model and 30 public source images
 
 `sha256.json` freezes the model and all 60 JPEGs. `known_answers.json` records regression expectations for those exact bytes in the pinned Linux containers. These are model outputs, not human annotations. Compare each encoding separately.
 
-On 10 December 2026 the supplied [PR #3](https://github.com/Ali-e1/edge-cloud-computation-offloading/pull/3) manifest (preserved as `pr3_answers.json`) differed from Linux x86-64 on 24 labels and 60 confidences at absolute tolerance 1e-7. The same 24 labels differed under emulated Linux ARM64. The x86-64 predictions were cross-checked with one and two inference threads and a separate session with graph optimization disabled. Linux ARM64 under QEMU matched all 60 x86-64 labels. Only `large/colosseum.jpg` required a distinct ARM64 confidence at the original 1e-7 tolerance. No model or image bytes changed.
+The 10 December 2026 Linux x86-64 reference run agreed with checks using one and two inference threads and a separate session with graph optimization disabled. Linux ARM64 under QEMU matched all 60 labels. Only `large/colosseum.jpg` required a separate ARM64 confidence at the original absolute tolerance of 1e-7.
 
-Repeat the full check on native Apple hardware before release. The discrepancy with the original manifest remains unexplained. Record architecture, package versions, hashes and preprocessing if the native results differ. Emulation was used only for correctness checks.
+On 26 December, QEMU's x86-64 Haswell CPU (AVX2 without VNNI) reproduced [the Intel Mac report](https://github.com/Ali-e1/edge-cloud-computation-offloading/pull/4#issuecomment-8079872632) of 60 failures and 22 passes. With ONNX Runtime 1.20.1 defaults, all 60 results matched the archived [PR #3](https://github.com/Ali-e1/edge-cloud-computation-offloading/pull/3) predictions in `pr3_answers.json`. They differed from `known_answers.json` on 24 labels and 60 confidences.
+
+[ONNX Runtime documents how intermediate sums can saturate on this CPU path](https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html#when-and-why-do-i-need-to-try-u8u8). Enabling [`session.x64quantprecision`](https://github.com/microsoft/onnxruntime/blob/v1.20.1/include/onnxruntime/core/session/onnxruntime_session_options_config_keys.h#L122-L126) in the shared session restored all 60 reference predictions under emulated Haswell with both thread counts. The native x86-64 run with VNNI produced identical results before and after the change.
+
+On the Intel Mac, rerun the [pinned tests](../README.md#run-the-pinned-tests) and [three-tier check](../README.md#check-all-three-tiers) after rebuilding. Use emulation only for correctness checks. Report timing results separately for each physical laptop.
 
 ## Image sources and licences
 

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import io
+import platform
 from functools import lru_cache
 from pathlib import Path
 from time import perf_counter
 from typing import Any
-import io
-import platform
 
 import numpy as np
 import onnxruntime as ort
@@ -32,6 +32,8 @@ def _session(model_path: str, intra_op_num_threads: int) -> ort.InferenceSession
     options = ort.SessionOptions()
     options.intra_op_num_threads = intra_op_num_threads
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    # Avoid saturating INT8 dot products on x86-64 CPUs without VNNI.
+    options.add_session_config_entry("session.x64quantprecision", "1")
     return ort.InferenceSession(
         model_path, sess_options=options, providers=["CPUExecutionProvider"]
     )
