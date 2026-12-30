@@ -1,0 +1,5 @@
+scenario,policy,total_issued,duplicates_ignored,on_time,late_correct,failed,unique_correct_rate,on_time_rate,median_ms,p95_ms,site_device,site_edge,site_cloud,retries,mean_decision_overhead_ms,host_machine,host_platform
+normal,adaptive,20,0,20,0,0,1.0,1.0,13.47897499363171,71.04131975065684,20,0,0,0,0.007872799324104562,x86_64,macOS-15.7.8-x86_64-i386-64bit
+normal,cloud,20,0,20,0,0,1.0,1.0,14.05744900694117,71.36902620259207,20,0,0,0,0.00881754604051821,x86_64,macOS-15.7.8-x86_64-i386-64bit
+normal,device,20,0,20,0,0,1.0,1.0,14.484723506029695,75.50536564667709,20,0,0,0,0.0,x86_64,macOS-15.7.8-x86_64-i386-64bit
+normal,edge,20,0,20,0,0,1.0,1.0,14.674826503323857,75.6338587474602,20,0,0,0,0.011106549936812371,x86_64,macOS-15.7.8-x86_64-i386-64bit
