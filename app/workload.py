@@ -1,17 +1,13 @@
-"""Deterministic CPU image classification with quantized MobileNetV2.
-
-The model is stored at ``data/mobilenetv2-12-int8.onnx``. Input is encoded
-image data (JPEG/PNG bytes); output contains only JSON-compatible scalars.
-"""
+"""CPU inference with quantized MobileNetV2 and full-resolution image statistics."""
 
 from __future__ import annotations
 
+import io
+import platform
 from functools import lru_cache
 from pathlib import Path
 from time import perf_counter
 from typing import Any
-import io
-import platform
 
 import numpy as np
 import onnxruntime as ort
@@ -36,6 +32,8 @@ def _session(model_path: str, intra_op_num_threads: int) -> ort.InferenceSession
     options = ort.SessionOptions()
     options.intra_op_num_threads = intra_op_num_threads
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    # Avoid saturating INT8 dot products on x86-64 CPUs without VNNI.
+    options.add_session_config_entry("session.x64quantprecision", "1")
     return ort.InferenceSession(
         model_path, sess_options=options, providers=["CPUExecutionProvider"]
     )
@@ -50,20 +48,7 @@ def classify_image(
 ) -> dict[str, Any]:
     """Classify encoded image bytes using the CPU ONNX model.
 
-    Args:
-        image_bytes: Non-empty JPEG/PNG (or another Pillow-readable) byte string.
-        model_path: Path to the quantized MobileNetV2 ONNX model.
-        intra_op_num_threads: Positive ONNX Runtime CPU thread count.
-        workload_version: Non-empty identifier echoed by deployments.
-
-    Returns:
-        A JSON-compatible dict with ``label``, ``confidence``, ``latency_ms``
-        and ``payload_bytes``. Label is the stable ImageNet class index, e.g.
-        ``imagenet:281``; confidence is its softmax probability.
-
-    Raises:
-        TypeError/ValueError for invalid arguments or malformed image bytes;
-        FileNotFoundError if the model file is absent.
+    ``confidence`` is the top ImageNet class probability. ``latency_ms`` times inference only.
     """
     if not isinstance(image_bytes, bytes):
         raise TypeError("image_bytes must be bytes")

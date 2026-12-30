@@ -6,7 +6,13 @@ import numpy as np
 import pytest
 from PIL import Image, ImageOps
 
-from app.workload import WORKLOAD_VERSION, analyze_image_stats, classify_image, expected_confidence
+from app import workload
+from app.workload import (
+    WORKLOAD_VERSION,
+    analyze_image_stats,
+    classify_image,
+    expected_confidence,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = ROOT / "data" / "small" / "cat.jpg"
@@ -39,6 +45,14 @@ def test_known_answer_and_json_output(relative):
     assert result["latency_ms"] >= 0
     assert set(result) == {"label", "confidence", "latency_ms", "payload_bytes"}
     json.dumps(result, allow_nan=False)
+
+
+@pytest.mark.parametrize("threads", [1, 2])
+def test_cpu_session_enables_quantization_precision(threads):
+    # On a VNNI CPU the image tests would still pass if this setting were removed.
+    session = workload._session(str(workload.MODEL_PATH), threads)
+    options = session.get_session_options()
+    assert options.get_session_config_entry("session.x64quantprecision") == "1"
 
 
 def test_prediction_is_deterministic():
